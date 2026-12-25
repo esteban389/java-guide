@@ -14,7 +14,7 @@ export const TRACKS: Track[] = [
   {
     title: "Core path",
     blurb: "The language and the everyday library.",
-    sections: ["getting-started", "language-basics", "modelling-with-types", "errors-and-generics", "everyday-library", "concurrency"],
+    sections: ["getting-started", "language-basics", "modelling-with-types", "errors-and-generics", "data-structures", "everyday-library", "concurrency"],
   },
   {
     title: "Building applications",
@@ -39,7 +39,7 @@ export const TRACKS: Track[] = [
   {
     title: "From scratch",
     blurb: "Build common tools with your own code.",
-    sections: ["shell", "unix-tools", "data-structures", "tiny-language", "jvm-compiler", "web-server", "storage", "file-system", "raft", "dns-resolver", "browser", "dependency-injection", "test-framework", "mocking-library", "build-tool", "thread-pool", "json-library", "class-file-reader", "web-framework"],
+    sections: ["shell", "unix-tools", "tiny-language", "jvm-compiler", "web-server", "storage", "file-system", "raft", "dns-resolver", "browser", "dependency-injection", "test-framework", "mocking-library", "build-tool", "thread-pool", "json-library", "class-file-reader", "web-framework"],
   },
   {
     title: "Projects",
@@ -55,6 +55,11 @@ export const TRACKS: Track[] = [
     title: "Frameworks",
     blurb: "Spring Boot, after the language.",
     sections: ["spring-boot"],
+  },
+  {
+    title: "Resources",
+    blurb: "Official documentation, tutorials and specifications.",
+    sections: ["resources"],
   },
 ];
 

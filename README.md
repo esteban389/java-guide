@@ -21,7 +21,8 @@ not affiliated with Oracle.
 
 ## Status
 
-The index is in place: 309 chapters in 46 sections and 9 tracks. Every page shows a TODO message.
+The index is in place: 313 pages in 47 sections and 10 tracks. The
+Resources section has content. The other pages show a TODO message.
 
 The index is the long-term plan. The first release covers:
 
