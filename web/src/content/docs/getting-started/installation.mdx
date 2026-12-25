@@ -2,7 +2,252 @@
 title: "Installation"
 section: "Getting Started"
 order: 1
-description: "Part of the first release."
+description: "Install JDK 25 on macOS, Windows or Linux, and select the version that runs."
 ---
 
-TODO: This page has no content yet.
+This chapter installs a JDK (Java Development Kit), which you need to write Java programs. At the end, JDK 25 is on your machine, and you know which version your terminal runs.
+
+A JDK contains:
+
+- `javac`, the compiler. It turns source code into bytecode.
+- `java`, the launcher. It starts the JVM (Java Virtual Machine), which runs the bytecode.
+- The standard library, and more tools such as `jar` and `jshell`.
+
+Some vendors also offer a JRE (Java Runtime Environment). A JRE can run programs, but it has no compiler. Install the JDK.
+
+This guide needs JDK 25 or newer. Java 25 is a long-term support (LTS) release, so vendors publish updates for it for several years.
+
+## Choose a distribution
+
+Many vendors build the JDK from the same [OpenJDK](https://openjdk.org/) source code. Each build is a distribution. The examples in this guide do not depend on the vendor.
+
+| Distribution | Licence | Updates for Java 25 |
+|---|---|---|
+| [Eclipse Temurin](https://adoptium.net/installation/) | [GPLv2 with Classpath Exception](https://openjdk.org/legal/gplv2+ce.html) | [At least until September 2033](https://adoptium.net/support/) |
+| [Amazon Corretto](https://docs.aws.amazon.com/corretto/latest/corretto-25-ug/what-is-corretto-25.html) | GPLv2 with Classpath Exception | [Until October 2032](https://aws.amazon.com/corretto/faqs/) |
+| [Oracle JDK](https://docs.oracle.com/en/java/javase/25/install/overview-jdk-installation.html) | [Oracle NFTC](https://www.oracle.com/downloads/licenses/no-fee-license.html), then Oracle OTN | [NFTC updates until September 2028](https://www.oracle.com/java/technologies/javase/jdk-faqs.html) |
+
+If you have no reason to choose another one, install Temurin. You can use it at no cost, in production too.
+
+Oracle JDK needs more care, because Oracle plans to change the licence of new updates:
+
+- The current licence is the NFTC (No-Fee Terms and Conditions). The NFTC permits free use, in production too.
+- Under the NFTC, you can redistribute the unmodified JDK if you do not charge a fee for it.
+- Oracle plans to publish Java 25 updates under the NFTC until September 2028.
+- For later updates, Oracle plans to use the OTN (Oracle Technology Network) licence. Under that licence, most production use needs a paid subscription.
+
+Read the [Oracle licence FAQ](https://www.oracle.com/java/technologies/javase/jdk-faqs.html) before you use Oracle JDK at work.
+
+## Install the JDK
+
+### macOS
+
+Install Temurin with [Homebrew](https://brew.sh/), a package manager for macOS:
+
+```bash
+brew install --cask temurin@25
+```
+
+A cask is a Homebrew package for an application. Keep the `@25` in the name. The cask `temurin` installs the newest Java release, which is not always an LTS release.
+
+Without Homebrew, download the `.pkg` installer of version 25 for your processor from [Adoptium](https://adoptium.net/temurin/releases/?version=25). To see your processor type, run this command:
+
+```bash
+uname -m
+```
+
+The answer `arm64` means Apple silicon, so select `aarch64`. The answer `x86_64` means Intel, so select `x64`.
+
+### Windows
+
+Run this command in a terminal. `winget` is the package manager of Windows.
+
+```powershell
+winget install EclipseAdoptium.Temurin.25.JDK
+```
+
+The [winget package](https://github.com/microsoft/winget-pkgs/tree/master/manifests/e/EclipseAdoptium/Temurin/25/JDK) enables all features of the installer. These features include the `PATH` entry and the `JAVA_HOME` variable.
+
+You can also download the `.msi` installer of version 25 from [Adoptium](https://adoptium.net/temurin/releases/?version=25). If you run the installer yourself, it [adds Java to `PATH` but does not set `JAVA_HOME`](https://adoptium.net/installation/windows/). To set the variable, select the `JAVA_HOME` feature on the Custom Setup screen.
+
+By default, the installer puts the JDK in a directory under `C:\Program Files\Eclipse Adoptium\`. To see the exact directory, open a new terminal and run this command:
+
+```powershell
+java -XshowSettings:properties --version
+```
+
+The `java.home` line in the output shows the JDK directory.
+
+### Linux
+
+On Ubuntu 22.04 or newer, and on Debian 13:
+
+```bash
+sudo apt update
+sudo apt install openjdk-25-jdk
+```
+
+On Fedora 43 or newer:
+
+```bash
+sudo dnf install java-25-openjdk-devel
+```
+
+Your Linux vendor makes these OpenJDK builds. If your release is not in this list, or if you want Temurin, [add the Adoptium package repository](https://adoptium.net/installation/linux/) and install `temurin-25-jdk`.
+
+### SDKMAN
+
+[SDKMAN](https://sdkman.io/) is a version manager. It installs JDKs in your home directory on macOS, Linux and WSL (Windows Subsystem for Linux). Use it if you need more than one version.
+
+Install SDKMAN first, with the [install steps on its site](https://sdkman.io/install/). Then open a new terminal and run these commands:
+
+```bash
+sdk list java
+sdk install java 25.0.5.1+2-tem
+```
+
+The suffix `-tem` means Temurin. The version number changes with each update, so copy a current one from the list.
+
+## Check the install
+
+Open a new terminal. A terminal that was open during the install can still have the old `PATH`. Then run:
+
+```bash
+java --version
+javac --version
+```
+
+Example output for a Temurin build. Your update and build numbers will be different:
+
+```text
+openjdk 25.0.2 2026-01-20 LTS
+OpenJDK Runtime Environment Temurin-25.0.2+10 (build 25.0.2+10-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.2+10 (build 25.0.2+10-LTS, mixed mode, sharing)
+javac 25.0.2
+```
+
+Both commands must report version 25 or newer. If they do, your install is complete.
+
+## PATH and JAVA_HOME
+
+`PATH` and `JAVA_HOME` are environment variables: named values that your shell gives to programs. They have different jobs:
+
+- `PATH` is the list of directories that your shell searches for a command such as `java`.
+- `JAVA_HOME` holds the directory of one JDK. Tools such as [Maven](https://maven.apache.org/install.html) read it.
+
+On Linux and Windows, `java` in a terminal comes from `PATH`. A change to `JAVA_HOME` alone does not change which `java` runs.
+
+macOS is different. `/usr/bin/java` is a small program from Apple that starts an installed JDK. It uses `JAVA_HOME` if you set it. If `/usr/bin/java` is the first `java` in your `PATH`, `JAVA_HOME` selects the version.
+
+The package installers above do not require a manual change to `PATH`. SDKMAN sets `PATH` and `JAVA_HOME` for you. If you unpack a `.tar.gz` or `.zip` archive, you must set both variables yourself.
+
+If a tool needs `JAVA_HOME` and your install did not set it, set it yourself. On macOS, add this line to `~/.zshrc`:
+
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -F -v 25)
+```
+
+Keep the `-F` option. Without it, `java_home` can return another JDK if you do not have version 25, and it reports no error.
+
+On Linux, add this line to the startup file of your shell, such as `~/.bashrc`:
+
+```bash
+export JAVA_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
+```
+
+The command follows the links from `javac` to the real file. Then it removes `bin/javac` from the path.
+
+On Windows, open "Edit environment variables for your account". Set `JAVA_HOME` to [the JDK directory](#windows) and add `%JAVA_HOME%\bin` to `Path`.
+
+For an archive on macOS or Linux, set `JAVA_HOME` to the unpacked JDK directory. On macOS, that directory is `Contents/Home` inside the unpacked directory. Then add this line:
+
+```bash
+export PATH="$JAVA_HOME/bin:$PATH"
+```
+
+## More than one version
+
+You can keep several JDKs on one machine. A terminal uses one of them at a time.
+
+On macOS, list the JDKs that Apple's `java_home` tool finds:
+
+```bash
+/usr/libexec/java_home -V
+```
+
+This example runs one command with another version, Java 17:
+
+```bash
+/usr/libexec/java_home -F -v 17 --exec java --version
+```
+
+On Debian, Ubuntu and Fedora, the system keeps a default for each command. Change both `java` and `javac`, so that they stay on the same version:
+
+```bash
+sudo update-alternatives --config java
+sudo update-alternatives --config javac
+```
+
+With SDKMAN, [select a version](https://sdkman.io/usage/) for one terminal or for all new terminals:
+
+```bash
+sdk use java 25.0.5.1+2-tem
+sdk default java 25.0.5.1+2-tem
+```
+
+## Common failures
+
+### The shell cannot find java
+
+```text
+zsh: command not found: java
+```
+
+Bash prints `bash: java: command not found`. Windows prints that `'java' is not recognized` as a command.
+
+Open a new terminal first. If you see the message again, the `bin` directory of the JDK is not in `PATH`.
+
+On macOS without a JDK, `/usr/bin/java` reports `Unable to locate a Java Runtime`. Install a JDK.
+
+### The wrong version runs
+
+Another JDK comes first in `PATH`. Find the file that your shell runs:
+
+```bash
+type -a java
+```
+
+On Windows:
+
+```powershell
+where.exe java
+```
+
+The shell runs the file in the first line. Remove the old entry from `PATH`, or move the new JDK above it. On Windows, the old entry can be in the system `Path`, which comes before your user `Path`. An Oracle installer can also add a [`javapath` entry](https://docs.oracle.com/en/java/javase/25/install/installation-jdk-microsoft-windows-platforms.html) that comes before the JDK.
+
+To see which JDK directory a `java` command uses:
+
+```bash
+java -XshowSettings:properties --version
+```
+
+Find the `java.home` line in the output.
+
+### java works and javac does not
+
+You installed only a JRE, not a JDK. On Linux, install the `-jdk` package (apt) or the `-devel` package (dnf). The apt package `openjdk-25-jre` and the dnf package `java-25-openjdk` do not contain `javac`.
+
+### UnsupportedClassVersionError
+
+A newer `javac` compiled the program, and an older `java` runs it:
+
+```text
+Error: LinkageError occurred while loading main class Check
+	java.lang.UnsupportedClassVersionError: Check has been compiled by a more recent version of the Java Runtime (class file version 69.0), this version of the Java Runtime only recognizes class file versions up to 61.0
+```
+
+Class file version 69 is Java 25, and 61 is Java 17. Subtract 44 from the class file version to get the Java version. Run the program with the newer JDK, and check that `java --version` and `javac --version` agree.
+
+## Next
+
+The next page in this section is [First Program](/learn/getting-started/first-program/). To make a program that another person can run, read [Building with the JDK](/learn/building-applications/building-with-the-jdk/).

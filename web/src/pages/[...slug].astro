@@ -3,6 +3,7 @@
 import { render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import Snippet from "../components/Snippet.astro";
+import Source from "../components/Source.astro";
 import { guideHref, guideRoute, navSections, neighbours, pageHref, readingOrder } from "../nav";
 
 export async function getStaticPaths() {
@@ -58,7 +59,7 @@ const crumbs = section
     ) : (
       <article>
         <h1>{entry!.data.title}</h1>
-        {Content && <Content components={{ Snippet }} />}
+        {Content && <Content components={{ Snippet, Source }} />}
       </article>
     )
   }

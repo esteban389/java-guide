@@ -1,0 +1,34 @@
+---
+/**
+ * Shows a file from `examples/`, so that a chapter cannot drift from the code
+ * that scripts/verify.sh runs. A wrong path stops the build.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Code } from "astro:components";
+
+interface Props {
+  /** Path from the repository root, such as `examples/<name>/check.sh`. */
+  path: string;
+}
+
+const { path } = Astro.props;
+if (!path.startsWith("examples/") || path.includes("..")) {
+  throw new Error(`Source shows files under examples/ only, not: ${path}`);
+}
+
+// `astro dev` and `astro build` run from web/.
+const source = readFileSync(resolve(process.cwd(), "..", path), "utf8").trimEnd();
+
+const extension = path.split(".").pop();
+const lang = extension === "java" ? "java" : extension === "sh" ? "bash" : extension === "xml" ? "xml" : "text";
+
+const themes = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
+---
+
+<div class="pg-static">
+  <div class="pg-toolbar">
+    <span class="pg-note">{path}</span>
+  </div>
+  <Code code={source} lang={lang} themes={themes} defaultColor={false} />
+</div>

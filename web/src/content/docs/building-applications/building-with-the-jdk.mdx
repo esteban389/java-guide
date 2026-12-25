@@ -2,7 +2,329 @@
 title: "Building with the JDK"
 section: "Building Applications"
 order: 1
-description: "Part of the first release."
+description: "Make a runnable JAR with only the java, javac and jar tools."
 ---
 
-TODO: This page has no content yet.
+In this chapter, you turn Java source files into one file that another person can run. You use only three tools of the JDK. `javac` compiles the source files, `jar` packs the result, and `java` runs it. Build tools do this work for you, so you also learn what a build tool does.
+
+You need JDK 25 or newer ([Installation](/learn/getting-started/installation/)) and Git. On Windows, use WSL (Windows Subsystem for Linux) for this chapter. Install the JDK inside WSL with the [Linux steps](/learn/getting-started/installation/#linux), and run every command there.
+
+The files are in the repository of this guide. Get a copy, and go to its root directory, `java-guide`:
+
+```bash
+git clone https://github.com/esteban389/java-guide.git
+cd java-guide
+```
+
+Then go to the directory of this chapter. All the commands of this chapter run there:
+
+```bash
+cd examples/building-with-the-jdk
+```
+
+The tool messages on this page are in English, but your JDK can print them in the language of your system.
+
+## Run one source file
+
+The first version of the program is one file.
+
+<Source path="examples/building-with-the-jdk/one-file/Greet.java" />
+
+Give `java` the path of the file. The words after the path go to the program.
+
+```bash
+java one-file/Greet.java Ada
+```
+
+```text
+Hello, Ada.
+```
+
+`java` compiles the file in memory and runs it, so no class file appears on the
+disk. The [`java` documentation](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
+calls this source-file mode.
+
+## Compile with javac
+
+`javac` writes a class file for each class. A class file holds the bytecode that
+the JVM runs.
+
+```bash
+javac -d out/one-file one-file/Greet.java
+java --class-path out/one-file Greet Ada
+```
+
+```text
+Hello, Ada.
+```
+
+The [`-d` option](https://docs.oracle.com/en/java/javase/25/docs/specs/man/javac.html)
+sets the output directory, so the first command writes
+`out/one-file/Greet.class`. Without `-d`,
+`javac` puts each class file next to its source file. With a separate directory,
+you can delete all the output and keep the source files.
+
+In the second command, `Greet` is the name of a class, not of a file. `java`
+searches the class path for the class. The class path is a list of places that
+hold compiled classes, and `--class-path` (short form: `-cp`) sets it.
+
+## Use packages
+
+A package is a named group of classes. The second version of the program has two
+packages and a text file.
+
+```bash
+find src resources -type f | sort
+```
+
+```text
+resources/guide/text/greeting.txt
+src/guide/app/Main.java
+src/guide/text/Greeting.java
+```
+
+The directories match the package name. The class `guide.app.Main` is in
+`src/guide/app/Main.java`. The `src` directory is not part of the package name.
+For the language rules, see the [Packages](/learn/modelling-with-types/packages/)
+chapter.
+
+<Source path="examples/building-with-the-jdk/src/guide/app/Main.java" />
+
+<Source path="examples/building-with-the-jdk/src/guide/text/Greeting.java" />
+
+## Compile several source files
+
+`Main` uses `Greeting`. If you name only `Main.java`, `javac` does not find the
+other class.
+
+```bash
+javac -d out/classes src/guide/app/Main.java
+```
+
+```text
+src/guide/app/Main.java:3: error: package guide.text does not exist
+import guide.text.Greeting;
+                 ^
+src/guide/app/Main.java:8: error: cannot find symbol
+        System.out.println(Greeting.forName(name));
+                           ^
+  symbol:   variable Greeting
+  location: class Main
+2 errors
+```
+
+The `--source-path` option tells `javac` where the package directories of the
+source files start.
+
+```bash
+javac -d out/classes --source-path src src/guide/app/Main.java
+find out/classes -type f | sort
+```
+
+```text
+out/classes/guide/app/Main.class
+out/classes/guide/text/Greeting.class
+```
+
+With this option, `javac` compiles `Main.java` and the files that it needs. To
+compile every file, use an argument file, which is a text file with arguments for
+`javac`. Write the file names into it, and give it to `javac` with `@`.
+
+```bash
+find src -name '*.java' | sort > out/sources.txt
+javac -d out/classes @out/sources.txt
+```
+
+## Run a class in a package
+
+The class path must point to the directory where the package directories start.
+The class name must include the package. A name without the package fails:
+
+```bash
+java --class-path out/classes Main
+```
+
+```text
+Error: Could not find or load main class Main
+Caused by: java.lang.ClassNotFoundException: Main
+```
+
+With the full name, the program starts and then fails:
+
+```bash
+java --class-path out/classes guide.app.Main Ada
+```
+
+```text
+Exception in thread "main" java.lang.IllegalStateException: greeting.txt is not on the class path
+	at guide.text.Greeting.template(Greeting.java:17)
+	at guide.text.Greeting.forName(Greeting.java:10)
+	at guide.app.Main.main(Main.java:8)
+```
+
+The class files are in `out/classes`, but `greeting.txt` is still in
+`resources`. `javac` did not copy it.
+
+## Add resources
+
+A resource is a file that the program reads from the class path. Copy the
+resources next to the class files.
+
+```bash
+cp -R resources/. out/classes
+java --class-path out/classes guide.app.Main Ada
+```
+
+```text
+Hello, Ada.
+```
+
+`Greeting` reads the file with
+[`getResourceAsStream`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html#getResourceAsStream(java.lang.String)).
+The name `greeting.txt` is relative to the package of the class. A name that
+starts with `/` is relative to the root of the class path. If no resource has
+the name, the method returns `null`.
+
+Do not read a resource with a file path such as `resources/guide/text/greeting.txt`.
+The path fails when a user has only the JAR.
+
+Source-file mode also works with packages: `java` finds `Greeting.java` under
+`src`. The class path must include the resources.
+
+```bash
+java --class-path resources src/guide/app/Main.java Ada
+```
+
+```text
+Hello, Ada.
+```
+
+## Make a JAR
+
+A [JAR (Java Archive) file](https://docs.oracle.com/en/java/javase/25/docs/specs/jar/jar.html)
+is a ZIP file that holds class files, resources and some data about them.
+
+```bash
+jar --create --file out/app.jar --main-class guide.app.Main -C out/classes .
+jar --list --file out/app.jar
+```
+
+```text
+META-INF/
+META-INF/MANIFEST.MF
+guide/
+guide/app/
+guide/app/Main.class
+guide/text/
+guide/text/Greeting.class
+guide/text/greeting.txt
+```
+
+`-C out/classes .` adds everything in the directory `out/classes`. The paths in
+the JAR then start at `guide`, as the package names require.
+
+```bash
+java -jar out/app.jar Ada
+```
+
+```text
+Hello, Ada.
+```
+
+The JAR holds the program and its resource, so you can copy it to another
+directory or machine. If JDK 25 compiled the classes, the other machine needs
+Java 25 or newer. An older Java stops with
+[`UnsupportedClassVersionError`](/learn/getting-started/installation/#unsupportedclassversionerror).
+
+## The manifest and the main class
+
+The manifest is the text file `META-INF/MANIFEST.MF` inside the JAR. The
+`--main-class` option writes a `Main-Class` line there, and `java -jar` reads it.
+
+```bash
+jar --extract --file out/app.jar --dir out/unpacked META-INF/MANIFEST.MF
+cat out/unpacked/META-INF/MANIFEST.MF
+```
+
+The `Created-By` line shows your JDK, so it can differ:
+
+```text
+Manifest-Version: 1.0
+Created-By: 25.0.4 (Oracle Corporation)
+Main-Class: guide.app.Main
+```
+
+A JAR without `Main-Class` does not start with `-jar`:
+
+```bash
+jar --create --file out/no-main.jar -C out/classes .
+java -jar out/no-main.jar
+```
+
+```text
+no main manifest attribute, in out/no-main.jar
+```
+
+To add other lines to the manifest, write them in a file and give the file to
+`jar` with `--manifest`. This file adds a version number:
+
+<Source path="examples/building-with-the-jdk/manifest.txt" />
+
+Make the JAR again with this file, and then read the manifest:
+
+```bash
+jar --create --file out/app.jar --main-class guide.app.Main \
+    --manifest manifest.txt -C out/classes .
+jar --extract --file out/app.jar --dir out/unpacked META-INF/MANIFEST.MF
+cat out/unpacked/META-INF/MANIFEST.MF
+```
+
+```text
+Manifest-Version: 1.0
+Implementation-Version: 1.0
+Created-By: 25.0.4 (Oracle Corporation)
+Main-Class: guide.app.Main
+```
+
+The manifest now has your line, `Implementation-Version`, and the lines that `jar` writes.
+
+The last line of `manifest.txt` must end with a
+[newline](https://docs.oracle.com/javase/tutorial/deployment/jar/appman.html).
+Without the newline, `jar` drops the line and reports no error.
+
+## Put the steps in a script
+
+A script keeps the commands in the correct order.
+
+<Source path="examples/building-with-the-jdk/build.sh" />
+
+```bash
+./build.sh
+java -jar out/app.jar Ada
+```
+
+```text
+Hello, Ada.
+```
+
+The script adds `--release 25`. A newer JDK then makes class files that run on
+Java 25, and it rejects API that Java 25 does not have.
+
+## What this approach does not do
+
+The script is enough for a small program with no libraries. It does not do these
+jobs:
+
+- Download libraries, or the libraries that those libraries need.
+- Skip the files that did not change. The script compiles everything each time.
+- Run tests ([Testing with JUnit](/learn/building-applications/testing-with-junit/)).
+- Make an installer or include a Java runtime. That is the subject of a
+  [later chapter](/learn/building-applications/shipping-it/).
+
+A project with libraries or tests usually uses a build tool such as
+[Maven](/learn/building-applications/maven/),
+[Gradle](/learn/building-applications/gradle/) or
+[Ant](/learn/building-applications/ant/). Before you use a build tool, add one
+library with the JDK tools. The next chapter,
+[Dependencies by Hand](/learn/building-applications/dependencies-by-hand/),
+shows how.

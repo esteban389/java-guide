@@ -49,7 +49,8 @@ For a single file:
 4. Run `./scripts/verify.sh`.
 
 For a project, add `examples/<chapter>/` with a `check.sh`. The script must exit
-with a non-zero status when the project fails.
+with a non-zero status when the project fails. Show its files in the chapter with
+`<Source path="examples/<chapter>/<file>" />`.
 
 ## Rules for code
 

@@ -2,6 +2,8 @@
 
 # Java
 *.class
+# JARs that a reader downloads while following a chapter
+examples/*/lib/
 out/
 target/
 build/

@@ -2,7 +2,245 @@
 title: "Dependencies by Hand"
 section: "Building Applications"
 order: 2
-description: "Part of the first release."
+description: "Add a library JAR to a program with javac and java, and read the errors."
 ---
 
-TODO: This page has no content yet.
+A library is code that other people wrote, usually in a JAR file. In this chapter, you add a library to a program with `javac` and `java`. At the end, you can read the errors that a wrong class path causes.
+
+[Building with the JDK](/learn/building-applications/building-with-the-jdk/) explains JAR files and the class path, the list of places that hold classes. For a library, you set the class path two times: at compile time and at run time.
+
+## The example
+
+The project in `examples/dependencies-by-hand/` has an application and two small libraries:
+
+```text
+demo.Main  ->  greeting 1.0  ->  text 2.0
+```
+
+The application calls the `greeting` library. The `greeting` library calls the `text` library. There are two versions of `text`: version 2.0 adds the method `capitalizeWords`, which version 1.0 does not have.
+
+<Source path="examples/dependencies-by-hand/app/demo/Main.java" />
+
+<Source path="examples/dependencies-by-hand/greeting-1.0/greeting/Greeting.java" />
+
+As in the previous chapter, the commands are for a macOS or Linux shell, and on Windows you use WSL. If you use PowerShell or Command Prompt instead, you need [a different class path separator](#run-with-a-library). The file `check.sh` in the example directory runs the builds and the failures of this chapter.
+
+Start in the `java-guide` directory, the root of the repository. [Building with the JDK](/learn/building-applications/building-with-the-jdk/) shows how to get it. If you are still in `examples/building-with-the-jdk`, run `cd ../..` first. Then go to the directory of this example, and build the three library JARs:
+
+```bash
+cd examples/dependencies-by-hand
+./build-libs.sh
+```
+
+All the commands of this chapter run in this directory.
+
+The script compiles each library and makes its JAR:
+
+<Source path="examples/dependencies-by-hand/build-libs.sh" />
+
+## Compile with a library
+
+Compile the application without a class path:
+
+```bash
+javac -d out/app app/demo/Main.java
+```
+
+```text
+app/demo/Main.java:3: error: package greeting does not exist
+import greeting.Greeting;
+               ^
+app/demo/Main.java:7: error: cannot find symbol
+        System.out.println(Greeting.forName("ada lovelace"));
+                           ^
+  symbol:   variable Greeting
+  location: class Main
+2 errors
+```
+
+The package `greeting` is not in any place that `javac` searches. Add the JAR with `-cp`:
+
+```bash
+javac -cp out/lib/greeting-1.0.jar -d out/app app/demo/Main.java
+```
+
+## Run with a library
+
+`javac` does not copy the library into your output directory. `java` needs the JAR again:
+
+```bash
+java -cp out/app demo.Main
+```
+
+```text
+Exception in thread "main" java.lang.NoClassDefFoundError: greeting/Greeting
+	at demo.Main.main(Main.java:7)
+Caused by: java.lang.ClassNotFoundException: greeting.Greeting
+```
+
+The traces on this page do not show all the lines. `NoClassDefFoundError` means that the JVM needs a class and cannot load it.
+
+The class path must list your own classes and each library. If you use `-cp`, the current directory is not on the class path unless you list it. On Linux, macOS and WSL, a colon separates the entries:
+
+```bash
+java -cp out/app:out/lib/greeting-1.0.jar demo.Main
+```
+
+PowerShell and Command Prompt on Windows use [a semicolon](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html) instead. In PowerShell, put quotes around the class path, because PowerShell reads `;` as the end of a command:
+
+```powershell
+java -cp "out/app;out/lib/greeting-1.0.jar" demo.Main
+```
+
+## A library has its own dependencies
+
+With `greeting-1.0.jar` on the class path, the program still fails:
+
+```text
+Exception in thread "main" java.lang.NoClassDefFoundError: text/Text
+	at greeting.Greeting.forName(Greeting.java:11)
+	at demo.Main.main(Main.java:7)
+Caused by: java.lang.ClassNotFoundException: text.Text
+```
+
+A dependency is a library that your code needs. `greeting` has a dependency of its own, the `text` library. A dependency of a dependency is a transitive dependency.
+
+`javac` did not ask for the `text` JAR, because `Main.java` does not see any class from `text`. The method `forName` takes a `String` and returns a `String`. Only the code inside the method uses `text.Text`, so the JVM finds the problem only when `forName` runs.
+
+## Two versions of one library
+
+Add the old version of `text`:
+
+```bash
+java -cp out/app:out/lib/greeting-1.0.jar:out/lib/text-1.0.jar demo.Main
+```
+
+```text
+Exception in thread "main" java.lang.NoSuchMethodError: 'java.lang.String text.Text.capitalizeWords(java.lang.String)'
+	at greeting.Greeting.forName(Greeting.java:11)
+	at demo.Main.main(Main.java:7)
+```
+
+The class `text.Text` exists, but it does not have the method. `javac` compiled `greeting` with version 2.0, but this command runs it with version 1.0. If you see `NoSuchMethodError`, compare the versions of your JARs first. With version 2.0, the program works:
+
+```bash
+java -cp out/app:out/lib/greeting-1.0.jar:out/lib/text-2.0.jar demo.Main
+```
+
+```text
+Hello, Ada Lovelace.
+```
+
+A class path can also hold both versions. The JVM takes `text.Text` from the first entry that has it, and it prints no warning. If `text-1.0.jar` comes first, you get the same `NoSuchMethodError`. If `text-2.0.jar` comes first, the program works.
+
+A [class path wildcard](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html) such as `"out/lib/*"` adds every JAR in a directory. Java does not specify the order of those JARs. Do not keep two versions of one library in that directory.
+
+## Get a real library from Maven Central
+
+[Maven Central](https://central.sonatype.com/) is a public server with Java libraries, and Maven downloads from it by default. Each library there has [coordinates](https://maven.apache.org/pom.html#Maven_Coordinates): a group ID, an artifact ID and a version. In December 2026, the newest version of [Apache Commons Lang](https://central.sonatype.com/artifact/org.apache.commons/commons-lang3) has these coordinates:
+
+```text
+org.apache.commons:commons-lang3:3.22.0
+```
+
+The coordinates also give you [the address of the file](https://maven.apache.org/repositories/layout.html). Each dot in the group ID becomes a `/`:
+
+```text
+https://repo1.maven.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar
+```
+
+Download the JAR. In PowerShell on Windows, type `curl.exe` instead of `curl`, and type the command on one line:
+
+```bash
+curl --fail --location --create-dirs --output lib/commons-lang3-3.22.0.jar \
+  https://repo1.maven.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar
+```
+
+A checksum is a short value that a program computes from the content of a file. Central publishes a checksum for each file, in a second file with `.sha1` at the end of the name. Compute the checksum of your copy on macOS:
+
+```bash
+shasum -a 1 lib/commons-lang3-3.22.0.jar
+```
+
+The command must print `fda38d1637719132fa12b5b96ea99958fc7150e7` before the file name. A different value means that your copy is not the same file. On Linux and in WSL, use `sha1sum`. In PowerShell or Command Prompt, use `certutil -hashfile` with the file name and `SHA1`.
+
+This program calls one method of the library, `StringUtils.capitalize`:
+
+<Source path="examples/dependencies-by-hand/commons/UseCommons.java" />
+
+Put the JAR on both class paths, as you did with `greeting-1.0.jar`:
+
+```bash
+javac -cp lib/commons-lang3-3.22.0.jar -d out/commons commons/UseCommons.java
+java -cp out/commons:lib/commons-lang3-3.22.0.jar UseCommons
+```
+
+```text
+Ada
+```
+
+Next to the JAR, Central has a [POM (Project Object Model) file](https://repo1.maven.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.pom). The POM is an XML file that lists the dependencies of the library, one `<dependency>` block for each. This block is in the POM of Commons Lang:
+
+```xml
+<dependency>
+  <groupId>org.junit.jupiter</groupId>
+  <artifactId>junit-jupiter</artifactId>
+  <scope>test</scope>
+</dependency>
+```
+
+The [scope](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html#dependency-scope) tells when the library needs the dependency. Your program needs the dependencies with these two scopes:
+
+- `compile`, to compile and to run. A block with no `<scope>` line has this scope.
+- `runtime`, only to run.
+
+Skip the scopes `test` and `provided`. Also skip a block with `<optional>true</optional>`, unless you use the feature that needs it. In the POM of Commons Lang, each dependency has the scope `test`, so your program needs no other JAR.
+
+A parent POM is a second POM from which this POM inherits settings. The block above has no version, because the version comes from the parent. A parent POM can also add dependencies, but the parent POMs of this library add none.
+
+For each other library, read its POM in the same way. Download each dependency that your program needs, and then read the POM of that dependency.
+
+## Put everything in one JAR
+
+Users find one file easier than a list of JARs. Two things do not work:
+
+- [`java -jar` ignores `-cp`](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html) and the `CLASSPATH` variable.
+- `java` does not load classes from a JAR that is inside your JAR.
+
+You can list the libraries in the [`Class-Path` attribute](https://docs.oracle.com/en/java/javase/25/docs/specs/jar/jar.html) of the manifest, and then ship all the JARs together. The usual way to get one file is to extract every library and put all the classes into one new JAR:
+
+<Source path="examples/dependencies-by-hand/one-jar.sh" />
+
+```bash
+./one-jar.sh
+java -jar out/one.jar
+```
+
+```text
+Hello, Ada Lovelace.
+```
+
+The program works, but one file is lost. Both libraries have a file with the name `META-INF/NOTICE.txt`, and the second extraction replaced the first file:
+
+```bash
+cat out/one/META-INF/NOTICE.txt
+```
+
+```text
+Notice for the text library, version 2.0.
+```
+
+Real libraries often share file names, such as licence files. Another example is the directory `META-INF/services/`. Each file there has the name of an interface, and it lists the classes in the library that implement the interface. Java reads the file to find those classes. If one of these files is lost, the program can fail at run time.
+
+## Why this leads to Maven
+
+In this chapter, you did these tasks by hand:
+
+- Find each library and each transitive dependency.
+- Download a file and verify it.
+- Select one version of each library.
+- Write the class path two times.
+
+A build tool can do this work for you. [Maven](/learn/building-applications/maven/), for example, reads coordinates from your project file, and it [downloads the transitive dependencies](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html). It also selects one version of each library. The selected version can still be too old for one of the libraries, and then you see `NoSuchMethodError` again.
+
+The next chapter shows [Maven](/learn/building-applications/maven/).
