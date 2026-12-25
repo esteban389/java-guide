@@ -1,0 +1,45 @@
+---
+import Base from "../layouts/Base.astro";
+import { navTracks, guideHref, pageHref } from "../nav";
+import { SITE_NAME, SITE_DESCRIPTION, UPSTREAM, AUTHOR } from "../site";
+
+const tracks = await navTracks();
+const chapterCount = tracks
+  .flatMap((track) => track.sections)
+  .flatMap((section) => section.groups)
+  .reduce((n, group) => n + group.members.length, 0);
+---
+
+<Base title={SITE_NAME} description={SITE_DESCRIPTION}>
+  <h1>Java Guide <span class="h1-display">run it yourself.</span></h1>
+  <p class="lede">
+    A tutorial and cookbook for the Java programming language.{" "}
+    <strong>You run every example on your own machine.</strong>
+  </p>
+  <p><a href={guideHref}>Read the guide →</a></p>
+
+  <h2>What is in it</h2>
+  <p>The plan has {chapterCount} chapters. Most chapters have no content yet.</p>
+  <ul class="section-index">
+    {
+      tracks.map((track) => (
+        <li>
+          <a href={pageHref(track.sections[0].slug)}>{track.title}</a>
+          <span>{track.blurb}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>Who makes this</h2>
+  <p>
+    <a href={AUTHOR.url} target="_blank" rel="noopener noreferrer">{AUTHOR.name}</a> writes and maintains
+    Java Guide.
+  </p>
+  <p>
+    The site design and the plan of the chapters are adapted from{" "}
+    <a href={UPSTREAM.url} target="_blank" rel="noopener noreferrer">{UPSTREAM.name}</a>, a guide to the
+    Zig language by {UPSTREAM.author}. {UPSTREAM.author} did not write Java Guide and is not involved in it.
+    Java Guide is not affiliated with Oracle.
+  </p>
+</Base>

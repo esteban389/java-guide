@@ -1,0 +1,36 @@
+---
+/** The guide's index: every track and section, in reading order. */
+import Base from "../layouts/Base.astro";
+import { navTracks, pageHref } from "../nav";
+import { sectionHue } from "../tracks";
+
+const tracks = await navTracks();
+const first = tracks[0]?.sections[0]?.groups[0]?.members[0];
+---
+
+<Base title="The Guide" crumbs={[{ label: "Guide" }]}>
+  <article>
+    <h1>The Guide <span class="h1-display">in reading order.</span></h1>
+    <p class="section-intro">
+      The arrows at the bottom of every page follow this order.
+    </p>
+    <p>{first && <a href={pageHref(first.id)}>Start with {first.data.title} →</a>}</p>
+
+    {
+      tracks.map((track) => (
+        <>
+          <h2>{track.title}</h2>
+          <p class="track-blurb">{track.blurb}</p>
+          <ul class="section-index">
+            {track.sections.map((section) => (
+              <li data-hue={sectionHue(section.slug)}>
+                <a href={pageHref(section.slug)}>{section.title}</a>
+                <span>{section.groups.reduce((n, g) => n + g.members.length, 0)} chapters.</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))
+    }
+  </article>
+</Base>

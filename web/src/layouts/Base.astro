@@ -1,0 +1,367 @@
+---
+import { navTracks, pageHref } from "../nav";
+import { sectionHue } from "../tracks";
+import { SITE_NAME, SITE_DESCRIPTION, UPSTREAM, AUTHOR } from "../site";
+import "../styles/global.css";
+
+// Layout and class names come from Zig Guide Live. See NOTICE.md.
+
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Trail shown above the page heading. "Home" is added first. */
+  crumbs?: Crumb[];
+}
+
+const { title, description, crumbs = [] } = Astro.props;
+const base = import.meta.env.BASE_URL;
+
+const trackList = await navTracks();
+const sectionList = trackList.flatMap((track) => track.sections);
+const current = Astro.url.pathname;
+const trail: Crumb[] = [{ label: "Home", href: base }, ...crumbs];
+const headTitle = title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
+
+// Exactly one section is open: the one the reader is in, else the first.
+const pageSection = sectionList.find((section) => current.includes(`/${section.slug}/`))?.slug;
+const openSlug = pageSection ?? sectionList[0]?.slug;
+const pageHue = pageSection ? sectionHue(pageSection) : undefined;
+---
+
+<html lang="en" data-hue={pageHue}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{headTitle}</title>
+    <meta name="description" content={description ?? SITE_DESCRIPTION} />
+    <meta name="author" content={AUTHOR.name} />
+
+    <script is:inline>
+      {
+        const root = document.documentElement;
+        const THEMES = ["light", "dark"];
+        // "studio" is the absence of the attribute rather than a value of it,
+        // so the default palette costs no write and no read can revive a name
+        // that no block in the stylesheet defines.
+        const PALETTES = ["studio", "paper", "amber", "nord", "washi", "arcade", "javadoc"];
+        const apply = (theme, palette) => {
+          if (THEMES.includes(theme)) root.dataset.theme = theme;
+          if (palette === "studio") delete root.dataset.palette;
+          else if (PALETTES.includes(palette)) root.dataset.palette = palette;
+        };
+
+        // A shared link can carry a look: `?theme=dark&palette=washi`. It wins
+        // over what is stored and is stored in turn, because a look that held
+        // for one page and was gone on the next click would read as a bug.
+        // The parameters are then taken off the address bar, so a reload or a
+        // bookmark cannot undo a choice the reader makes later in the picker.
+        const params = new URLSearchParams(location.search);
+        const fromUrl = {
+          theme: params.get("theme"),
+          palette: params.get("palette"),
+        };
+
+        try {
+          // The palette is restored with the theme and in the same breath,
+          // because a page that painted the right mode and the wrong palette
+          // would flash just as badly as one that painted neither.
+          apply(localStorage.getItem("theme"), localStorage.getItem("palette"));
+        } catch {
+          // Private mode: no stored choice, so the default stands.
+        }
+
+        apply(fromUrl.theme, fromUrl.palette);
+        let changed = false;
+        for (const [key, list] of [["theme", THEMES], ["palette", PALETTES]]) {
+          if (!params.has(key)) continue;
+          if (list.includes(fromUrl[key])) {
+            try {
+              localStorage.setItem(key, fromUrl[key]);
+            } catch {
+              // Private mode: the link's look holds for this page only.
+            }
+          }
+          params.delete(key);
+          changed = true;
+        }
+        if (changed) {
+          const query = params.toString();
+          history.replaceState(
+            history.state,
+            "",
+            location.pathname + (query ? "?" + query : "") + location.hash,
+          );
+        }
+      }
+    </script>
+
+    <link rel="preload" href={`${base}fonts/overused-grotesk-latin.woff2`} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+  </head>
+  <body>
+    {/* Checkbox, not a button: the drawer works with JS off. Must precede
+        `.shell` so CSS can reach the sidebar as a sibling. */}
+    <input class="nav-toggle" type="checkbox" id="nav-toggle" aria-label="Show chapters" />
+
+    {/* The same trick for the permanent sidebar on wide screens: checked means
+        folded away, giving the chapter the full width. */}
+    <input
+      class="rail-toggle"
+      type="checkbox"
+      id="rail-toggle"
+      aria-label="Show or hide the chapter sidebar"
+    />
+    {/* Inline and unbundled, so the reader's last choice is applied before the
+        sidebar is parsed. A deferred module would run after first paint and
+        the sidebar would visibly flash open on every page. */}
+    <script is:inline>
+      try {
+        if (localStorage.getItem("nav-rail") === "closed") {
+          document.getElementById("rail-toggle").checked = true;
+        }
+      } catch {
+        // Private mode: the sidebar just starts open.
+      }
+    </script>
+
+    <header class="topbar">
+      <label class="nav-button" for="nav-toggle">
+        <svg class="nav-open" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor">
+          <path d="M1 3h14v2H1V3Zm0 4h14v2H1V7Zm0 4h14v2H1v-2Z"></path>
+        </svg>
+        <svg class="nav-close" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor">
+          <path d="M2.34 3.76 3.76 2.34 8 6.59l4.24-4.25 1.42 1.42L9.41 8l4.25 4.24-1.42 1.42L8 9.41l-4.24 4.25-1.42-1.42L6.59 8 2.34 3.76Z"></path>
+        </svg>
+        {/* Wrapped so the narrowest phones can drop the word and keep the
+            accessible name. The hamburger is unambiguous on its own; the
+            wordmark beside it is not, and it was being ellipsized to "Zi...". */}
+        <span class="nav-label">Chapters</span>
+      </label>
+
+      {/* Wide screens only; below 860px the drawer button above is the control.
+          The word stays put and only the icon changes, so the brand beside it
+          does not jump when the sidebar folds. */}
+      <label class="rail-button" for="rail-toggle" title="Show or hide the chapter sidebar">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <rect
+            x="1.5"
+            y="2.5"
+            width="13"
+            height="11"
+            rx="1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+          ></rect>
+          <path class="rail-fill" d="M2.9 3.9h2.7v8.2H2.9z" fill="currentColor"></path>
+        </svg>
+        Chapters
+      </label>
+      <div class="brand-wrap">
+        <a class="brand" href={base}>☕ {SITE_NAME}</a>
+        <a
+          class="unofficial"
+          href="https://dev.java/learn/"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Independent guide. It is not affiliated with Oracle. The official site is dev.java."
+        >
+          Unofficial
+        </a>
+      </div>
+
+      {/* Progressive enhancement: with JS off this is an inert text field that
+          does nothing, so it stays hidden until the script wires it up. */}
+      <div class="search" hidden>
+        <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
+          <path d="M11.74 10.34a6 6 0 1 0-1.4 1.4l3.2 3.2 1.4-1.4-3.2-3.2ZM7 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z"></path>
+        </svg>
+        <input
+          class="search-input"
+          type="search"
+          placeholder="Search…"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="search-results"
+          aria-autocomplete="list"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd class="search-hint">/</kbd>
+        <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+      </div>
+
+      <button class="theme-toggle" type="button" hidden aria-label="Switch theme">
+        <svg class="theme-sun" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+          <path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Zm9.193 9.193a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061Z"></path>
+        </svg>
+        <svg class="theme-moon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+          <path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <div class="shell">
+      <nav class="sidebar" aria-label="Chapters">
+        {
+          /* Track headings are labels, not links: a track has no page of its
+             own, on purpose, so it adds no URL and no stop to the pager. */
+          trackList.map((track) => (
+          <>
+          <p class="nav-track">{track.title}</p>
+          {track.sections.map((section) => (
+            /* Open one section only, so the phone drawer starts as a short
+               list rather than every chapter at once. */
+            <details
+              class="nav-group"
+              data-nav-key={section.slug}
+              data-hue={sectionHue(section.slug)}
+              open={section.slug === openSlug}
+            >
+              <summary>
+                {section.title}
+                {section.tag && <span class="nav-tag">{section.tag}</span>}
+              </summary>
+              <ul>
+                <li>
+                  <a
+                    class="nav-overview"
+                    href={pageHref(section.slug)}
+                    aria-current={current.endsWith(`/${section.slug}/`) ? "page" : undefined}
+                  >
+                    Overview
+                  </a>
+                </li>
+                {section.groups.map(({ label, slug: groupSlug, members }) =>
+                  label ? (
+                    /* A library gets its own collapsible node with an
+                       overview page, so its chapters read as one unit. */
+                    <li>
+                      <details
+                        class="nav-subgroup"
+                        data-nav-key={groupSlug}
+                        open={current.includes(`/${groupSlug}/`)}
+                      >
+                        <summary>{label}</summary>
+                        <ul>
+                          <li>
+                            <a
+                              class="nav-overview"
+                              href={pageHref(groupSlug)}
+                              aria-current={
+                                current.endsWith(`/${groupSlug}/`) ? "page" : undefined
+                              }
+                            >
+                              Overview
+                            </a>
+                          </li>
+                          {members.map((entry) => (
+                            <li>
+                              <a
+                                href={pageHref(entry.id)}
+                                aria-current={
+                                  current.endsWith(`/${entry.id}/`) ? "page" : undefined
+                                }
+                              >
+                                {entry.data.title}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </li>
+                  ) : (
+                    members.map((entry) => (
+                      <li>
+                        <a
+                          href={pageHref(entry.id)}
+                          aria-current={current.endsWith(`/${entry.id}/`) ? "page" : undefined}
+                        >
+                          {entry.data.title}
+                        </a>
+                      </li>
+                    ))
+                  ),
+                )}
+              </ul>
+            </details>
+          ))}
+          </>
+          ))
+        }
+
+      </nav>
+
+      <main>
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <ol>
+            {
+              trail.map((crumb, i) => (
+                <li>
+                  {crumb.href && i < trail.length - 1 ? (
+                    <a href={crumb.href}>{crumb.label}</a>
+                  ) : (
+                    <span aria-current="page">{crumb.label}</span>
+                  )}
+                </li>
+              ))
+            }
+          </ol>
+        </nav>
+        <slot />
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <span class="status-item">
+        <strong>Java 25</strong>
+        <span class="status-sub">→ run <code>./scripts/verify.sh</code> to check the code</span>
+      </span>
+
+      <span class="status-item">
+        <span class="status-sub">an unofficial guide, not affiliated with Oracle</span>
+      </span>
+
+      <span class="status-item status-credit">
+        <span>Java Guide is written by <a href={AUTHOR.url} target="_blank" rel="noopener noreferrer"><strong>{AUTHOR.name}</strong></a></span>
+      </span>
+
+      <span class="status-item status-credit">
+        <span>Design adapted from <a href={UPSTREAM.url} target="_blank" rel="noopener noreferrer">{UPSTREAM.name}</a>, a separate project by {UPSTREAM.author}</span>
+      </span>
+
+      <span class="status-item palette-pick" hidden>
+        <span class="palette-label">Palette</span>
+        {
+          [
+            ["studio", "Studio"],
+            ["paper", "Paper"],
+            ["amber", "Amber"],
+            ["nord", "Nord"],
+            ["washi", "Washi"],
+            ["arcade", "Arcade"],
+            ["javadoc", "Javadoc"],
+          ].map(([id, label]) => (
+            <button class="palette-swatch" type="button" data-palette-set={id} aria-pressed="false">
+              <span class="palette-dot" data-palette-dot={id} aria-hidden="true" />
+              {label}
+            </button>
+          ))
+        }
+      </span>
+    </footer>
+
+    <script>
+      import "../scripts/copy-code.ts";
+      import "../scripts/search.ts";
+      import "../scripts/nav-state.ts";
+      import "../scripts/theme.ts";
+      import "../scripts/palette.ts";
+    </script>
+  </body>
+</html>

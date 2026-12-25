@@ -1,0 +1,48 @@
+---
+/**
+ * Shows a file from `snippets/`, the command that runs it, and its output.
+ *
+ * The page reads the same file that scripts/verify.sh runs, and a wrong name
+ * stops the build. Adapted from the static view in Zig Guide Live's
+ * Playground.astro.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Code } from "astro:components";
+
+interface Props {
+  /** Path under snippets/ with no extension, such as `getting-started/HelloWorld`. */
+  name: string;
+  note?: string;
+}
+
+const { name, note } = Astro.props;
+
+// `astro dev` and `astro build` run from web/.
+const repoRoot = resolve(process.cwd(), "..");
+const path = `snippets/${name}.java`;
+const source = readFileSync(resolve(repoRoot, path), "utf8").trimEnd();
+const expectedPath = resolve(repoRoot, `snippets/${name}.expected`);
+const expected = existsSync(expectedPath) ? readFileSync(expectedPath, "utf8").trimEnd() : null;
+
+const themes = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
+---
+
+<div class="pg-static">
+  <div class="pg-toolbar">
+    <span class="pg-note">{note ?? path}</span>
+  </div>
+  <Code code={source} lang="java" themes={themes} defaultColor={false} />
+  <p class="pg-try">
+    <span class="pg-try-label">Run it yourself:</span>
+    <code>java {path}</code>
+  </p>
+  {
+    expected !== null && (
+      <div class="pg-compile-error">
+        <span class="pg-compile-label">Output:</span>
+        <pre><code>{expected}</code></pre>
+      </div>
+    )
+  }
+</div>
