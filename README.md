@@ -74,3 +74,7 @@ node tools/check-ste.mjs web/src/content snippets
 
 - CI
 - Code execution in the browser
+
+## Trademarks
+
+Oracle, Java, MySQL, and NetSuite are registered trademarks of Oracle and/or its affiliates. Other names may be trademarks of their respective owners.
