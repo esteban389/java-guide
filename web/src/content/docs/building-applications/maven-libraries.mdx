@@ -1,0 +1,219 @@
+---
+title: "Libraries with Maven"
+section: "Building Applications"
+group: "Maven"
+order: 5
+description: "Add two libraries in pom.xml and see how Maven selects their versions."
+---
+
+In [Dependencies by Hand](/learn/building-applications/dependencies-by-hand/), you downloaded a library, verified the file and put it on two class paths. On this page, you write the coordinates of a library in `pom.xml`, and Maven does most of that work.
+
+Run all the commands of this page in your `greet` directory. If you do not have it, run these commands in the `java-guide` directory. They make `greet` from the finished example:
+
+```bash
+cp -R examples/maven-main-class ../greet
+cd ../greet
+```
+
+## Use a class from a library
+
+The method `StringUtils.capitalize` of Apache Commons Lang changes `ada` to `Ada`. Replace the content of `src/main/java/guide/text/Greeting.java` with this code:
+
+<Source path="examples/maven-library/one-library/Greeting.java" />
+
+Then compile:
+
+```bash
+mvn compile
+```
+
+```text
+...
+[ERROR] COMPILATION ERROR : 
+...
+[ERROR] .../greet/src/main/java/guide/text/Greeting.java:[8,32] package org.apache.commons.lang3 does not exist
+[ERROR] .../greet/src/main/java/guide/text/Greeting.java:[12,37] cannot find symbol
+...
+[ERROR] BUILD FAILURE
+...
+```
+
+`javac` gave the same error when the library was not on the class path. `[8,32]` means line 8, column 32.
+
+## Tell Maven which library
+
+A library that your project needs is a [dependency](/learn/building-applications/dependencies-by-hand/#a-library-has-its-own-dependencies). Replace the content of `pom.xml` with this text:
+
+<Source path="examples/maven-library/one-library/pom.xml" />
+
+The new element `<dependencies>` is a list. Each `<dependency>` in it names one library with its three coordinates. The page of a library on [central.sonatype.com](https://central.sonatype.com/artifact/org.apache.commons/commons-lang3) has this block, ready to copy.
+
+Build the project:
+
+```bash
+mvn package
+```
+
+The first time, the output has lines like these:
+
+```text
+...
+Downloading from central: https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.pom
+...
+Downloading from central: https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar
+...
+[INFO] BUILD SUCCESS
+```
+
+Maven read the POM of the library and downloaded the JAR. Then it put the JAR on the class path of `javac`.
+
+## Where the downloads go
+
+Maven keeps each download in `.m2/repository`, a directory in your home directory. This directory is your local repository. A normal file list does not show a name that starts with a dot.
+
+```bash
+ls ~/.m2/repository/org/apache/commons/commons-lang3/3.22.0
+```
+
+```text
+_remote.repositories
+commons-lang3-3.22.0.jar
+commons-lang3-3.22.0.jar.md5
+commons-lang3-3.22.0.jar.sha1
+commons-lang3-3.22.0.pom
+commons-lang3-3.22.0.pom.md5
+commons-lang3-3.22.0.pom.sha1
+```
+
+The path comes from the coordinates, the same as the address that you typed for `curl`. The `.jar` file is the library, and the `.pom` file is its POM.
+
+The `.sha1` file holds the checksum that you compared by hand. Maven compares it for you during the download. If the two values are different, Maven 3 prints a warning and continues the build. You can ignore the other files, and your list can be shorter.
+
+All your Maven projects use this one directory. A second project with the same library does not download it again.
+
+## Run a program that has a library
+
+The build was successful, but the JAR does not start:
+
+```bash
+java -jar target/greet-1.0.jar ada
+```
+
+```text
+Exception in thread "main" java.lang.NoClassDefFoundError: org/apache/commons/lang3/StringUtils
+	at guide.text.Greeting.forName(Greeting.java:12)
+	at guide.app.Main.main(Main.java:8)
+Caused by: java.lang.ClassNotFoundException: org.apache.commons.lang3.StringUtils
+...
+```
+
+The JAR holds your program, but not the library. The library stays in the local repository. The command `java -jar` ignores `-cp`, so put both JARs on the class path and name the class:
+
+```bash
+java -cp target/greet-1.0.jar:$HOME/.m2/repository/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar guide.app.Main ada
+```
+
+```text
+Hello, Ada.
+```
+
+A single file that users can start is the subject of [a later chapter](/learn/building-applications/shipping-it/).
+
+## A library has its own dependencies
+
+Add a second library, Apache Commons Text. Its method `escapeHtml4` changes `<` into `&lt;`, so a name cannot add HTML to a web page. Replace the content of `Greeting.java`:
+
+<Source path="examples/maven-library/src/main/java/guide/text/Greeting.java" />
+
+Replace the content of `pom.xml`:
+
+<Source path="examples/maven-library/pom.xml" />
+
+Commons Text needs Commons Lang. A dependency of a dependency is a transitive dependency. This command shows the dependencies of your project, with the transitive ones:
+
+```bash
+mvn dependency:tree -Dverbose
+```
+
+`dependency:tree` has a colon, so it is a [goal and not a phase](/learn/building-applications/maven-what-happened/#phase-or-goal). It is the goal `tree` of the plugin `dependency`. Maven runs only this goal, and it does not compile your program. The option `-Dverbose` also shows the versions that a library asks for and Maven did not use.
+
+```text
+...
+[INFO] com.example:greet:jar:1.0
+[INFO] +- org.apache.commons:commons-lang3:jar:3.22.0:compile
+[INFO] \- org.apache.commons:commons-text:jar:1.15.0:compile
+[INFO]    \- (org.apache.commons:commons-lang3:jar:3.20.0:compile - omitted for conflict with 3.22.0)
+...
+```
+
+The first line is your project. A line one level below it is a dependency from your `pom.xml`. A line under a library is a dependency of that library. At the end of a line in this tree, `compile` is the scope: your program needs the library to compile and to run. It is not the phase or the goal with the same name.
+
+The last line of the tree says that Commons Text asks for Commons Lang 3.20.0. Your `pom.xml` says 3.22.0, and Maven uses only one version.
+
+## Copy the libraries and run
+
+You do not have to type each path of the local repository. The goal `copy-dependencies` of the same plugin copies the libraries of your project into `target/dependency/`:
+
+```bash
+mvn clean package dependency:copy-dependencies
+java -cp "target/greet-1.0.jar:target/dependency/*" guide.app.Main "<ada>"
+```
+
+```text
+Hello, &lt;ada&gt;.
+```
+
+The first command asks for `clean`, then `package`, then the goal. The `*` is the [class path wildcard](/learn/building-applications/dependencies-by-hand/#two-versions-of-one-library): it adds each JAR in the directory. Keep `clean` in the command, because it removes the JARs of older builds.
+
+## Two versions of one library
+
+Projects often get an old version number from a copied `pom.xml`. In this file, only the version of Commons Lang is different: 3.12.0.
+
+<Source path="examples/maven-library/old-version/pom.xml" />
+
+Replace your `pom.xml` with it, and run:
+
+```bash
+mvn clean package dependency:copy-dependencies
+java -cp "target/greet-1.0.jar:target/dependency/*" guide.app.Main ada
+```
+
+The build is successful, but the program fails:
+
+```text
+Exception in thread "main" java.lang.NoSuchMethodError: 'org.apache.commons.lang3.Range org.apache.commons.lang3.Range.of(java.lang.Comparable, java.lang.Comparable)'
+	at org.apache.commons.text.translate.NumericEntityEscaper.<init>(NumericEntityEscaper.java:97)
+	at org.apache.commons.text.translate.NumericEntityEscaper.between(NumericEntityEscaper.java:59)
+	at org.apache.commons.text.StringEscapeUtils.<clinit>(StringEscapeUtils.java:266)
+	at guide.text.Greeting.forName(Greeting.java:15)
+	at guide.app.Main.main(Main.java:8)
+```
+
+You saw `NoSuchMethodError` in [Dependencies by Hand](/learn/building-applications/dependencies-by-hand/#two-versions-of-one-library). Commons Text calls a method that version 3.12.0 does not have. Your own code does not call that method, so the compiler finds no problem.
+
+Maven [selects the version that is nearest to your project](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html) in the tree, not the newest version. A version in your `pom.xml` is the nearest one. If two versions are at the same distance, the first declaration wins. For example, two of your libraries can ask for different versions of a third library. Then Maven takes the version for the library that you list first in `pom.xml`.
+
+If you see `NoSuchMethodError`, run `mvn dependency:tree -Dverbose` and search for `omitted for conflict`. Then write the newer version in your `pom.xml`.
+
+Here, change 3.12.0 back to 3.22.0. Then build and run again:
+
+```bash
+mvn clean package dependency:copy-dependencies
+java -cp "target/greet-1.0.jar:target/dependency/*" guide.app.Main ada
+```
+
+```text
+Hello, Ada.
+```
+
+`clean` deletes `target/`, so the JAR of version 3.12.0 does not stay in `target/dependency/`.
+
+## Libraries for tests only
+
+A dependency with the [scope](/learn/building-applications/dependencies-by-hand/#get-a-real-library-from-maven-central) `test` is available only to your tests, and projects that use your project do not get it. The POM of Commons Lang lists JUnit, a test library, with this scope, so Maven did not add JUnit to your project.
+
+## What you can do now
+
+You can add a library, run a program that uses it and read the tree of dependencies. The finished project is in `examples/maven-library/`.
+
+Next: [When a Maven Build Fails](/learn/building-applications/maven-failures/).

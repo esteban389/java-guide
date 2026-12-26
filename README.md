@@ -21,9 +21,10 @@ not affiliated with Oracle.
 
 ## Status
 
-The index is in place: 313 pages in 47 sections and 10 tracks. The
+The index is in place: 317 pages in 47 sections and 10 tracks. The
 Resources section has content, and so do the Installation, Building with the JDK
-and Dependencies by Hand chapters. The other pages show a TODO message.
+and Dependencies by Hand chapters and the five Maven pages. The other pages show
+a TODO message.
 
 The index is the long-term plan. The first release covers:
 
@@ -37,6 +38,8 @@ The index is the long-term plan. The first release covers:
 ## Requirements
 
 - Java 25 or newer
+- Maven 3.9 or newer, for the Maven examples (they download from Maven Central
+  the first time they run)
 - Node and npm (tested with Node 24)
 
 ## Commands

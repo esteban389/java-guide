@@ -237,29 +237,18 @@ const pageHue = pageSection ? sectionHue(pageSection) : undefined;
                     Overview
                   </a>
                 </li>
-                {section.groups.map(({ label, slug: groupSlug, members }) =>
+                {section.groups.map(({ label, members }) =>
                   label ? (
-                    /* A library gets its own collapsible node with an
-                       overview page, so its chapters read as one unit. */
+                    /* A sub-group is one collapsible node, so its chapters
+                       read as one unit. */
                     <li>
                       <details
                         class="nav-subgroup"
-                        data-nav-key={groupSlug}
-                        open={current.includes(`/${groupSlug}/`)}
+                        data-nav-key={`${section.slug}:${label}`}
+                        open={members.some((entry) => current.endsWith(`/${entry.id}/`))}
                       >
                         <summary>{label}</summary>
                         <ul>
-                          <li>
-                            <a
-                              class="nav-overview"
-                              href={pageHref(groupSlug)}
-                              aria-current={
-                                current.endsWith(`/${groupSlug}/`) ? "page" : undefined
-                              }
-                            >
-                              Overview
-                            </a>
-                          </li>
                           {members.map((entry) => (
                             <li>
                               <a

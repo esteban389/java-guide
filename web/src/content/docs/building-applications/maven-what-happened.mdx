@@ -1,0 +1,226 @@
+---
+title: "What Maven Did"
+section: "Building Applications"
+group: "Maven"
+order: 4
+description: "Read the output of a build, run parts of it and make the JAR start with java -jar."
+---
+
+On [the first Maven page](/learn/building-applications/maven/), one command, `mvn package`, did several jobs. On this page, you see which jobs Maven did, and you change one of them.
+
+Run all the commands of this page in your `greet` directory. If you do not have it, run these commands in the `java-guide` directory. They make `greet` from the finished example:
+
+```bash
+cp -R examples/maven-first-build ../greet
+cd ../greet
+```
+
+## Read the output
+
+This command has two words. `clean` deletes the old result, and `package` builds the project again:
+
+```bash
+mvn clean package
+```
+
+You can see `Downloading from central` lines again, because Maven needs more files for `clean`. These are the important lines:
+
+```text
+[INFO] -------------------------< com.example:greet >--------------------------
+[INFO] Building greet 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+...
+[INFO] --- clean:3.5.0:clean (default-clean) @ greet ---
+[INFO] Deleting .../greet/target
+...
+[INFO] --- resources:3.5.0:resources (default-resources) @ greet ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+...
+[INFO] --- compiler:3.16.0:compile (default-compile) @ greet ---
+...
+[INFO] Compiling 2 source files with javac [debug release 25] to target/classes
+...
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ greet ---
+[INFO] skip non existing resourceDirectory .../greet/src/test/resources
+...
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ greet ---
+[INFO] No sources to compile
+...
+[INFO] --- surefire:3.6.1:test (default-test) @ greet ---
+[INFO] No tests to run.
+...
+[INFO] --- jar:3.5.1:jar (default-jar) @ greet ---
+[INFO] Building jar: .../greet/target/greet-1.0.jar
+...
+[INFO] BUILD SUCCESS
+```
+
+Most lines start with a level:
+
+- `[INFO]` is a normal message.
+- `[WARNING]` is something to check, and the build continues.
+- `[ERROR]` is something that failed.
+
+`[ jar ]` says that the result of this project is a JAR. Maven makes a JAR if `pom.xml` does not ask for another result. You can ignore `Scanning for projects`, `Loaded ... prefixes`, `Total time` and `Finished at`.
+
+## The directories that Maven expects
+
+Your `pom.xml` names no directory. Maven looks in [fixed places](https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html):
+
+```text
+greet/
+  pom.xml
+  src/
+    main/
+      java/         source files of the program
+      resources/    resource files of the program
+    test/
+      java/         source files of the tests
+      resources/    files that only the tests read
+  target/
+    classes/        compiled classes and copied resources
+    greet-1.0.jar   the JAR
+```
+
+Your project has no `src/test/` directory. For this reason, the output says `skip non existing resourceDirectory` and `No sources to compile`. Both lines are normal here.
+
+If a Java file is outside `src/main/java/` and `src/test/java/`, Maven does not compile it. You can delete `target/` at any time, because Maven can make it again. Do not put `target/` into Git.
+
+## Plugins do the work
+
+Maven itself does not compile or pack files. A plugin does each job. A plugin is a JAR with code that Maven runs. In your first build, Maven downloaded several of them.
+
+Each line that starts with `---` shows one plugin at work. Look at this line again:
+
+```text
+[INFO] --- compiler:3.16.0:compile (default-compile) @ greet ---
+```
+
+- `compiler` is the short name of the plugin. Its full name is `maven-compiler-plugin`.
+- `3.16.0` is the version of the plugin.
+- `compile` is the goal: one job that the plugin can do.
+- `greet` is your project. You can ignore the text in parentheses.
+
+| Plugin and goal | Job | By hand |
+|---|---|---|
+| `clean:clean` | deletes `target/` | `rm -rf out` |
+| `resources:resources` | copies the resource files | `cp -R` |
+| `compiler:compile` | compiles the source files | `javac` |
+| `resources:testResources`, `compiler:testCompile` | the same for test files | no step |
+| `surefire:test` | runs the tests | no step |
+| `jar:jar` | makes the JAR | `jar --create` |
+
+Your version numbers can differ, because each release of Maven selects its own plugin versions.
+
+## Stop before the JAR
+
+Delete the result, and then ask only for the compile:
+
+```bash
+mvn clean
+mvn compile
+ls target
+```
+
+The last command shows that there is no JAR:
+
+```text
+classes
+generated-sources
+maven-status
+```
+
+The words `compile` and `package` are phases. A phase is a step that you can ask Maven for. The phases have a fixed order, which Maven calls the lifecycle. A phase does no work itself: Maven runs the goals that belong to it.
+
+These are the important phases, in their order:
+
+| Phase | What you get | Goals that Maven runs for it |
+|---|---|---|
+| `compile` | compiled classes | `resources:resources`, `compiler:compile` |
+| `test` | the results of your tests | `resources:testResources`, `compiler:testCompile`, `surefire:test` |
+| `package` | the JAR | `jar:jar` |
+| `install` | a copy of the JAR that other projects can use | `install:install` |
+
+When you ask for a phase, Maven first does each phase above it. For this reason, `mvn package` also compiles the code and runs the tests. If a test fails, Maven stops and makes no JAR. There are [more phases between these four](https://maven.apache.org/guides/introduction/introduction-to-the-lifecycle.html).
+
+`clean` is also a phase, but it is not in this table. It runs only if you write it. The command `mvn clean package` asks for `clean` and then for `package`.
+
+## Phase or goal
+
+You saw the word `compile` two times on this page. It names two different things:
+
+| You see | What it is | What Maven runs |
+|---|---|---|
+| `compile`, as in `mvn compile` | a phase, which is one word | the goals of this phase and of each phase above it |
+| `compiler:compile` | a goal, written with its plugin and a colon | that one job |
+
+The colon tells you which one you see. After `mvn`, you can write a phase, such as `package`. You can also write one goal of a plugin, with a colon between the two names. In the output, Maven puts the version of the plugin between them, as in `compiler:3.16.0:compile`.
+
+## What install does
+
+The name `install` is easy to read wrong. The command does not install your program as an application. It copies the JAR and the POM (your `pom.xml`) into the directory `.m2` in your home directory. Other Maven projects on your computer can then use your project as a library.
+
+```bash
+mvn install
+```
+
+Among the output are two lines like these:
+
+```text
+[INFO] Installing .../greet/pom.xml to .../.m2/repository/com/example/greet/1.0/greet-1.0.pom
+[INFO] Installing .../greet/target/greet-1.0.jar to .../.m2/repository/com/example/greet/1.0/greet-1.0.jar
+```
+
+You do not need `install` to build or run the program of this guide.
+
+## Make java -jar work
+
+Build the JAR and try to start it with `-jar`:
+
+```bash
+mvn package
+java -jar target/greet-1.0.jar Ada
+```
+
+```text
+no main manifest attribute, in target/greet-1.0.jar
+```
+
+You saw this message in [Building with the JDK](/learn/building-applications/building-with-the-jdk/#the-manifest-and-the-main-class). The manifest has no `Main-Class` line. By hand, you added it with `--main-class`. With Maven, you give the name of the class to the `jar` plugin in `pom.xml`.
+
+Replace the content of `pom.xml` with this text:
+
+<Source path="examples/maven-main-class/pom.xml" />
+
+Only the `<build>` element is new:
+
+| Element | Meaning |
+|---|---|
+| `<build>` | Settings for the build. |
+| `<plugins>` | The plugins that you give settings to. |
+| `<plugin>` | One plugin. |
+| `<groupId>`, `<artifactId>`, `<version>` | The coordinates of the plugin, the same as for a library. |
+| `<configuration>` | Settings that Maven gives to the plugin. |
+| `<archive>` | Settings for the content of the JAR. |
+| `<manifest>` | Settings for the manifest. |
+| `<mainClass>` | The class that `java -jar` starts, with its package. |
+
+In `pom.xml`, you write the full name of the plugin, `maven-jar-plugin`. [Its documentation](https://maven.apache.org/shared/maven-archiver/examples/classpath.html#Making_the_Jar_Executable) shows the `<mainClass>` setting. The `<version>` line makes Maven 3.9 and 3.10 use the same version of this plugin.
+
+Build and run again:
+
+```bash
+mvn package
+java -jar target/greet-1.0.jar Ada
+```
+
+```text
+Hello, Ada.
+```
+
+## What you can do now
+
+You can read the output of a build, run a phase and give a setting to a plugin. The finished project is in `examples/maven-main-class/`.
+
+Next: [Libraries with Maven](/learn/building-applications/maven-libraries/).

@@ -1429,6 +1429,12 @@ main th {
   text-transform: uppercase;
 }
 
+.section-subgroup {
+  margin: 1.5rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
 .section-group a {
   color: var(--muted);
   text-decoration: none;
@@ -2917,6 +2923,16 @@ main :not(pre) > code {
   border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--lift);
+}
+
+/* A section page can hold several lists (one for each sub-group). The numbers
+   run through all of them. */
+.section-page {
+  counter-reset: card;
+}
+
+.section-page .section-index {
+  counter-reset: none;
 }
 
 .section-index li {

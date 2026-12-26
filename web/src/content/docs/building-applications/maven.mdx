@@ -1,8 +1,206 @@
 ---
-title: "Maven"
+title: "Your First Maven Build"
 section: "Building Applications"
+group: "Maven"
 order: 3
-description: "Part of the first release."
+description: "Install Maven, write a small pom.xml file and build your first JAR."
 ---
 
-TODO: This page has no content yet.
+In the last two chapters, you built programs with `javac`, `jar` and `java`. Maven is a build tool: a program that runs these steps for you. At the end of this page, one Maven command turns your program into a JAR.
+
+## What Maven does for you
+
+In [Building with the JDK](/learn/building-applications/building-with-the-jdk/), the script `build.sh` named every step and every directory. In [Dependencies by Hand](/learn/building-applications/dependencies-by-hand/), you downloaded a library and wrote the class path two times.
+
+With Maven, you do not write the steps. You give Maven two things:
+
+- Your files, in directories with fixed names.
+- A file with the name `pom.xml`, which says what your project is.
+
+Maven already knows the steps, and it knows where to look for your files. You run one command, and Maven puts the result in a directory with the name `target`.
+
+Your own files do not show the steps. For this reason, Maven can be hard to understand at first. On these pages, you see the steps in what Maven prints.
+
+## Install Maven
+
+Maven is a Java program, so [install JDK 25](/learn/getting-started/installation/) first. The command for Maven is `mvn`.
+
+On macOS, install Maven with [Homebrew](https://brew.sh/):
+
+```bash
+brew install maven
+```
+
+Homebrew also installs a second JDK, which is newer. Maven uses that JDK only if the variable `JAVA_HOME` is not set. Set `JAVA_HOME` to your JDK 25. The section [PATH and JAVA_HOME](/learn/getting-started/installation/#path-and-java_home) of the Installation page shows how.
+
+On Linux and WSL (Windows Subsystem for Linux), use SDKMAN, a tool that installs Java tools in your home directory. Install it with [the steps on its site](https://sdkman.io/install/). Then open a new terminal and run this command:
+
+```bash
+sdk install maven
+```
+
+Do not use `apt install maven` on Ubuntu 24.04. It installs [Maven 3.8](https://launchpad.net/ubuntu/noble/+source/maven), which is too old for this guide.
+
+On Windows, use WSL, as in the previous chapters. [The Maven install page](https://maven.apache.org/install.html) shows other ways to install.
+
+## Check Maven
+
+Open a new terminal, and run this command in any directory:
+
+```bash
+mvn -v
+```
+
+The first lines of the output look like this:
+
+```text
+Apache Maven 3.10.2 (61b8bc355f4c4325463c22aa9afe4e7811a290f8)
+Maven home: /opt/homebrew/Cellar/maven/3.10.2/libexec
+Java version: 25.0.4, vendor: Oracle Corporation, runtime: ...
+```
+
+Check two values, and ignore the other lines:
+
+- The version of Maven must be 3.9 or newer. This guide teaches Maven 3. [Maven 4 is not final yet](https://maven.apache.org/docs/history.html).
+- `Java version` must be 25 or newer. Maven compiles with this JDK, which can differ from the JDK that `java --version` shows.
+
+## Make the project directory
+
+The commands of this section start in the `java-guide` directory, the root of the repository of this guide. If you are still in an example directory, run `cd ../..` first.
+
+The commands make a new directory, `greet`, next to `java-guide`. Then they copy the program of [Building with the JDK](/learn/building-applications/building-with-the-jdk/) into it.
+
+```bash
+mkdir -p ../greet/src/main/java ../greet/src/main/resources
+cp -R examples/building-with-the-jdk/src/guide ../greet/src/main/java/
+cp -R examples/building-with-the-jdk/resources/guide ../greet/src/main/resources/
+cd ../greet
+```
+
+At the end of this page, `greet` has this shape:
+
+```text
+greet/
+  pom.xml                   you write this file in the next section
+  src/
+    main/
+      java/
+        guide/app/Main.java
+        guide/text/Greeting.java
+      resources/
+        guide/text/greeting.txt
+  target/                   Maven makes this when you build
+```
+
+The content of your files is the same as before. Only their place is different:
+
+| Before | With Maven | Content |
+|---|---|---|
+| `src/` | `src/main/java/` | Java source files |
+| `resources/` | `src/main/resources/` | resource files |
+| `out/` | `target/` | all the files that the build makes |
+
+The name `main` means the code of the program itself. Test code goes into `src/test/`, and this project has no tests.
+
+All the other commands of this page run in the `greet` directory.
+
+## Write pom.xml
+
+With your editor, create a file with the name `pom.xml` directly in `greet`, next to `src`. Put this text into it:
+
+<Source path="examples/maven-first-build/pom.xml" />
+
+POM means Project Object Model. You read the POM of a library in the previous chapter, and now you write one.
+
+XML is a text format that uses tags. `<version>` is an opening tag, and `</version>` is the closing tag. The two tags and the text between them are one element. An element can also contain other elements. The spaces at the start of a line only help people to read.
+
+| Element | Meaning |
+|---|---|
+| `<project>` | The outer element. All other elements are inside it. |
+| `<modelVersion>` | The version of the POM format. Write `4.0.0`. It is not the version of Maven or of your program. |
+| `<groupId>` | Who makes the project. People often use a domain name in reverse order. `com.example` is for examples. |
+| `<artifactId>` | The name of the project. An artifact is a file that Maven builds or downloads, such as your JAR. |
+| `<version>` | The version of your project. |
+| `<properties>` | A list of named settings. Each element inside it is one setting. |
+| `<maven.compiler.release>` | The Java version of the result, the same as `javac --release 25`. |
+| `<project.build.sourceEncoding>` | The encoding of your files. This project uses UTF-8. |
+
+Without the last setting, Maven 3.9 uses the default encoding of your JDK and prints a warning.
+
+`groupId`, `artifactId` and `version` are the coordinates of your project. In [Dependencies by Hand](/learn/building-applications/dependencies-by-hand/#get-a-real-library-from-maven-central), the same three values named a library, Commons Lang.
+
+## Build the project
+
+In `greet`, run this command:
+
+```bash
+mvn package
+```
+
+The word `package` tells Maven how far to go: compile the code and make the JAR.
+
+The first build needs the network. Maven downloads parts of itself from Maven Central and keeps them on your computer. You see many lines that start with `Downloading from central` or `Downloaded from central`. These lines are not errors. Later builds do not download these files again.
+
+The output blocks on these pages are shorter than the output on your screen. `...` replaces the lines that you can ignore, and also the start of a long path. These are the lines that matter here:
+
+```text
+[INFO] Building greet 1.0
+...
+[INFO] Copying 1 resource from src/main/resources to target/classes
+...
+[INFO] Compiling 2 source files with javac [debug release 25] to target/classes
+...
+[INFO] No tests to run.
+...
+[INFO] Building jar: .../greet/target/greet-1.0.jar
+...
+[INFO] BUILD SUCCESS
+```
+
+Look for `BUILD SUCCESS` near the end. If you see `BUILD FAILURE`, go to [When a Maven Build Fails](/learn/building-applications/maven-failures/).
+
+Maven did the work that you did by hand:
+
+| Maven printed | The same step by hand |
+|---|---|
+| `Copying 1 resource` | `cp -R resources/. out/classes` |
+| `Compiling 2 source files with javac` | `javac --release 25 -d out/classes` with the source files |
+| `Building jar` | `jar --create --file out/app.jar -C out/classes .` |
+
+The word `debug` means that the class files keep information for a debugger. `No tests to run` is correct, because the project has no tests.
+
+## Find the JAR and run it
+
+In `greet`, list the `target` directory:
+
+```bash
+ls target
+```
+
+```text
+classes
+generated-sources
+greet-1.0.jar
+maven-archiver
+maven-status
+```
+
+The name of the JAR is the `artifactId`, a hyphen and the `version`. The directory `classes` holds what `out/classes` held before. You can ignore the other three directories, which Maven uses for its own work.
+
+Run the program:
+
+```bash
+java -cp target/greet-1.0.jar guide.app.Main Ada
+```
+
+```text
+Hello, Ada.
+```
+
+This command puts the JAR on the class path and names the class to start. The command `java -jar` does not work with this JAR yet, and the next page corrects that.
+
+## What you can do now
+
+You can put a program into the directories of Maven, describe it in `pom.xml` and build a JAR. The finished project is in `examples/maven-first-build/`. Keep your `greet` directory, because the next two pages use it.
+
+Next: [What Maven Did](/learn/building-applications/maven-what-happened/).

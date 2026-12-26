@@ -40,10 +40,10 @@ const crumbs = section
 >
   {
     section ? (
-      <article>
+      <article class="section-page">
         <h1>{section.title}</h1>
         {section.groups.map(({ label, members }) => (
-          <>
+          <div class={label ? "section-subgroup" : undefined}>
             {label && <h2 class="section-group">{label}</h2>}
             <ul class="section-index">
               {members.map((chapter) => (
@@ -53,7 +53,7 @@ const crumbs = section
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         ))}
       </article>
     ) : (

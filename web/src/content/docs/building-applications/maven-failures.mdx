@@ -1,0 +1,279 @@
+---
+title: "When a Maven Build Fails"
+section: "Building Applications"
+group: "Maven"
+order: 6
+description: "Find the cause of a failed Maven build in its output, and fix it."
+---
+
+A failed build prints many lines, but only a few of them tell you the cause. On this page, you break a small project six times, read each message and fix each problem.
+
+Run all the commands of this page in `examples/maven-failures`, a directory of the `java-guide` repository. If you are in your `greet` directory, this command takes you there:
+
+```bash
+cd ../java-guide/examples/maven-failures
+```
+
+From the `java-guide` directory, run `cd examples/maven-failures` instead.
+
+The project is the greeting program with the first `pom.xml` of [Your First Maven Build](/learn/building-applications/maven/):
+
+<Source path="examples/maven-failures/pom.xml" />
+
+Build it one time, before you break it:
+
+```bash
+mvn clean package
+```
+
+The last lines of the output must include `BUILD SUCCESS`. In the output blocks, `...` replaces lines and the start of long paths. The messages come from Maven 3.10. Other releases can use different words and version numbers.
+
+## A compile error
+
+Open `src/main/java/guide/text/Greeting.java`. Delete the semicolon at the end of line 10, save the file and build:
+
+```bash
+mvn package
+```
+
+```text
+...
+[ERROR] COMPILATION ERROR :
+[INFO] -------------------------------------------------------------
+[ERROR] .../src/main/java/guide/text/Greeting.java:[10,42] ';' expected
+[INFO] 1 error
+[INFO] -------------------------------------------------------------
+...
+[ERROR] BUILD FAILURE
+...
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.16.0:compile (default-compile) on project greet: Compilation failure
+[ERROR] .../src/main/java/guide/text/Greeting.java:[10,42] ';' expected
+[ERROR] -> [Help 1]
+...
+```
+
+Maven runs the Java compiler for you, so this is the same kind of error that `javac` prints. `[10,42]` means line 10, column 42. The compiler messages can be in the language of your system.
+
+Now remove your change. `git restore` gets back the file as Git saved it. The command deletes every change that you made in that file.
+
+```bash
+git restore src/main/java/guide/text/Greeting.java
+```
+
+## How to read the output
+
+Read a failed build in this order:
+
+1. Start at the top, and find the first line that starts with `[ERROR]` or `[FATAL]`.
+2. Read that line and the lines that follow it. If the line says `BUILD FAILURE`, the cause is in the `[ERROR]` lines below it.
+3. Ignore the lines about `[Help 1]`, the `-e` option and the `-X` option.
+
+`BUILD FAILURE` tells you that Maven stopped. If Maven cannot read `pom.xml`, the output can stop without this line.
+
+The long line that starts with `Failed to execute goal` appears in many failures. It names the [plugin and the goal](/learn/building-applications/maven-what-happened/#plugins-do-the-work) that failed. A plugin is code that does a job for Maven, and a goal is one job of a plugin.
+
+| Part of the line | Meaning |
+|---|---|
+| `maven-compiler-plugin` | The plugin that failed |
+| `3.16.0` | The version of the plugin |
+| `compile` | The goal that failed |
+| `(default-compile)` | A name that Maven gives to this run of the goal. Ignore it. |
+| `on project greet` | Your project |
+| `Compilation failure` | The reason |
+
+## The wrong directory
+
+Run Maven in the `src` directory, and then return:
+
+```bash
+cd src
+mvn package
+cd ..
+```
+
+```text
+...
+[ERROR] The goal you specified requires a project to execute but there is no POM in this directory (.../maven-failures/src). Please verify you invoked Maven from the correct directory. -> [Help 1]
+...
+```
+
+In this message, POM means `pom.xml`. Maven searches for it only in the current directory. To fix the problem, go to the directory that has `pom.xml`.
+
+A similar mistake is a wrong word after `mvn`. For example, `mvn pakage` prints `Unknown lifecycle phase "pakage"`. The lifecycle is the ordered list of [phases](/learn/building-applications/maven-what-happened/#stop-before-the-jar), such as `compile` and `package`. Correct the spelling.
+
+## A broken pom.xml
+
+This copy of the POM has one mistake on line 6:
+
+<Source path="examples/maven-failures/broken/pom-syntax.xml" />
+
+Put it in the place of your `pom.xml`, and build:
+
+```bash
+cp broken/pom-syntax.xml pom.xml
+mvn package
+```
+
+```text
+...
+[ERROR] [ERROR] Some problems were encountered while processing the POMs:
+[FATAL] Non-parseable POM .../maven-failures/pom.xml: TEXT must be immediately followed by END_TAG and not START_TAG (position: START_TAG seen ...<version>1.0<version>... @6:24)  @ line 6, column 24
+...
+```
+
+"Non-parseable" means that Maven cannot read the file as XML. The useful part is at the end: `line 6, column 24`. Go to that line and check each tag. Here, the second `<version>` tag must be `</version>`.
+
+To fix this copy, get your file back:
+
+```bash
+git restore pom.xml
+```
+
+## A Java release that the JDK cannot make
+
+The line `maven.compiler.release` sets the Java version of the class files, the same as `javac --release`. This copy asks for Java 99, a version that no JDK can make today:
+
+<Source path="examples/maven-failures/broken/pom-release.xml" />
+
+Build the good project first. Then change the POM and build again, without `clean`:
+
+```bash
+mvn clean package
+cp broken/pom-release.xml pom.xml
+mvn package
+```
+
+Maven reports no problem:
+
+```text
+...
+[INFO] Nothing to compile - all classes are up to date.
+...
+[INFO] BUILD SUCCESS
+```
+
+The build succeeds, but Maven did not run the compiler. It found the class files of the last build, and your source files did not change. After a change in `pom.xml`, use `clean`:
+
+```bash
+mvn clean package
+```
+
+```text
+...
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.16.0:compile (default-compile) on project greet: Fatal error compiling: error: release version 99 not supported -> [Help 1]
+...
+```
+
+In a real project, you see this message when the project needs a newer Java than your JDK. With JDK 21 and release 25, the message says `release version 25 not supported`. Check which JDK Maven uses:
+
+```bash
+mvn -v
+```
+
+```text
+...
+Java version: 25.0.4, vendor: Oracle Corporation, runtime: ...
+...
+```
+
+This JDK can be different from the one that `java --version` shows. To change the JDK of Maven, set [`JAVA_HOME`](/learn/getting-started/installation/#path-and-java_home). Then restore your file:
+
+```bash
+git restore pom.xml
+```
+
+## A wrong dependency name
+
+This copy of the POM adds a [dependency](/learn/building-applications/maven-libraries/#tell-maven-which-library), a library that the project needs. It asks for Commons Lang, but the artifact ID is wrong. The correct artifact ID is `commons-lang3`, not `commons-lang`.
+
+<Source path="examples/maven-failures/broken/pom-dependency.xml" />
+
+```bash
+cp broken/pom-dependency.xml pom.xml
+mvn package
+```
+
+```text
+...
+[WARNING] The POM for org.apache.commons:commons-lang:jar:3.22.0 is missing, no dependency information available
+...
+[ERROR] Failed to execute goal on project greet: Could not resolve dependencies for project com.example:greet:jar:1.0
+[ERROR] dependency: org.apache.commons:commons-lang:jar:3.22.0 (compile)
+[ERROR] 	Could not find artifact org.apache.commons:commons-lang:jar:3.22.0 in central (https://repo.maven.apache.org/maven2)
+...
+```
+
+"Could not resolve dependencies" means that Maven could not get an [artifact](/learn/building-applications/maven/#write-pomxml), here the JAR of a library. The last line gives its coordinates and the place that Maven searched. The name `central` means Maven Central. `jar` is the type of the file, and `compile` is the scope. Compare each part of the coordinates with the [page of the library](https://central.sonatype.com/artifact/org.apache.commons/commons-lang3).
+
+Run `mvn package` again, and the last line changes:
+
+```text
+[ERROR] 	org.apache.commons:commons-lang:jar:3.22.0 was not found in https://repo.maven.apache.org/maven2 during a previous attempt. This failure was cached in the local repository and resolution is not reattempted until the update interval of central has elapsed or updates are forced
+```
+
+The [local repository](/learn/building-applications/maven-libraries/#where-the-downloads-go) is the directory `~/.m2/repository`, where Maven keeps its downloads. "Cached" means that Maven wrote the failure there, and it does not ask Central again for some time.
+
+A wrong name needs a correction in the POM. A correct name can also be in this state, for example if the library published that version after your first try. The `-U` option makes Maven ask again:
+
+```bash
+mvn -U package
+```
+
+Restore your file before the next step:
+
+```bash
+git restore pom.xml
+```
+
+## Offline, without a file that you need
+
+The `-o` option means offline: Maven uses no network. To see the failure and keep your downloads, also give Maven an empty local repository for this one command:
+
+```bash
+mvn -o -Dmaven.repo.local=target/empty-repo package
+```
+
+```text
+...
+[ERROR] Plugin org.apache.maven.plugins:maven-resources-plugin:3.5.0 or one of its dependencies could not be resolved:
+[ERROR] 	Cannot access central (https://repo.maven.apache.org/maven2) in offline mode and the artifact org.apache.maven.plugins:maven-resources-plugin:jar:3.5.0 has not been downloaded from it before.
+...
+```
+
+In this output, the file that Maven does not have is a plugin. Maven downloads plugins in the same way as libraries. To fix the problem, connect to the network and run the build one time without `-o`. If you have no network and do not use `-o`, the message says `Could not transfer artifact`, followed by the network error.
+
+## Get more output with -e and -X
+
+If the `[ERROR]` lines do not explain the problem, ask Maven for more:
+
+- For a build that fails, `mvn -e package` adds the stack trace: the list of method calls inside Maven at the failure. It helps most when you report a bug in Maven or in a plugin. A build that succeeds shows no stack trace.
+- `mvn -X clean package` prints the debug log, which has more than 1,000 lines for this small project.
+
+The debug log starts with the versions of Maven and Java. Search it for `Command line options:` to see the arguments that Maven gives to the compiler:
+
+```text
+...
+[DEBUG] Command line options:
+[DEBUG] -d .../target/classes -classpath ... -g --release 25 -encoding UTF-8 ...
+...
+```
+
+To read a long log in your editor, send it to a file with `mvn -X clean package > build.log`. Delete the file after you finish.
+
+## Where to look first
+
+| The message contains | Check first |
+|---|---|
+| `COMPILATION ERROR` | The file and the line in the message |
+| `there is no POM in this directory` | Your current directory |
+| `Unknown lifecycle phase` | The spelling of the word after `mvn` |
+| `Non-parseable POM` | The tags at the line in the message |
+| `release version ... not supported` | `mvn -v` |
+| `Could not find artifact` | The coordinates of the dependency |
+| `in offline mode` | The `-o` option and your network |
+
+## What you can do now
+
+You can find the useful line in a failed build, and you know when to use `clean`, `-U`, `-e` and `-X`.
+
+Next: [the last Maven page](/learn/building-applications/maven-real-projects/), about larger projects.

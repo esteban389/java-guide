@@ -1,0 +1,211 @@
+---
+title: "Reading a Real Maven Project"
+section: "Building Applications"
+group: "Maven"
+order: 7
+description: "Recognise the parts of a larger Maven project, and inspect a project that you do not know."
+---
+
+A project at work usually has more than one `pom.xml`, and its POMs have blocks that you did not write before. On this page, you learn to recognise the common ones. You do not need to write them from memory.
+
+Run all the commands of this page in `examples/maven-real-project`, a directory of the `java-guide` repository. If you are in `examples/maven-failures`, this command takes you there:
+
+```bash
+cd ../maven-real-project
+```
+
+From the `java-guide` directory, run `cd examples/maven-real-project` instead.
+
+## The example
+
+The example is the greeting program again, in two parts. `greet-text` makes the greeting, and `greet-app` has the `main` method. The Java files and `greeting.txt` did not change.
+
+```text
+maven-real-project/
+  pom.xml                                     the root POM
+  check.sh                                    runs the commands of this page
+  .mvn/
+    wrapper/
+      maven-wrapper.properties
+  greet-text/
+    pom.xml
+    src/main/java/guide/text/Greeting.java
+    src/main/resources/guide/text/greeting.txt
+  greet-app/
+    pom.xml
+    src/main/java/guide/app/Main.java
+```
+
+## The wrapper: `mvnw`
+
+Many projects use the [Maven Wrapper](https://maven.apache.org/tools/wrapper/), a script that comes with the project and runs Maven for you. In such a project, type `./mvnw clean package` where you type `mvn clean package`. You can recognise the wrapper by these files in the root directory:
+
+| File | Meaning |
+|---|---|
+| `mvnw` | A script for Linux, macOS and WSL |
+| `mvnw.cmd` | A script for Windows |
+| `.mvn/wrapper/maven-wrapper.properties` | The settings of the wrapper |
+
+The name `.mvn` starts with a dot, so use `ls -a` to see it. The example has only the settings file, so use `mvn` here:
+
+<Source path="examples/maven-real-project/.mvn/wrapper/maven-wrapper.properties" />
+
+The line `distributionUrl` names the Maven release of the project. The script downloads this release the first time, so you need a JDK but not your own Maven. Everyone builds with the same version. Run the script only if you trust the project and this address.
+
+## Modules
+
+Build the whole project from its root directory:
+
+```bash
+mvn clean package
+```
+
+```text
+...
+[INFO] Reactor Build Order:
+...
+[INFO] greet                                                              [pom]
+[INFO] greet-text                                                         [jar]
+[INFO] greet-app                                                          [jar]
+...
+[INFO] --- jar:3.5.0:jar (default-jar) @ greet-text ---
+...
+[INFO] BUILD SUCCESS
+...
+```
+
+One command built three projects. The "reactor" is the part of Maven that builds several projects in the correct order. The root POM tells Maven which directories to build:
+
+<Source path="examples/maven-real-project/pom.xml" />
+
+The first line says that the file is XML. The long text in the `<project>` tag helps an editor, and you can ignore it. The next sections explain the other new blocks. Here, look at two of them:
+
+- Each directory in `<modules>` is a [module](https://maven.apache.org/guides/mini/guide-multiple-modules.html): a project with its own `pom.xml` that Maven builds with the others.
+- `<packaging>pom</packaging>` means that the root project makes no JAR. It only holds settings and the list of modules.
+
+Maven builds `greet-text` first, because `greet-app` depends on it. Each module has its own `target` directory with its own JAR.
+
+## The parent POM
+
+The POMs of the two modules are short:
+
+<Source path="examples/maven-real-project/greet-text/pom.xml" />
+
+<Source path="examples/maven-real-project/greet-app/pom.xml" />
+
+The `<parent>` block names the [parent POM](/learn/building-applications/dependencies-by-hand/#get-a-real-library-from-maven-central), which is the root POM here. A module [inherits](https://maven.apache.org/pom.html#Inheritance) settings from it, such as the `groupId`, the `version` and the properties.
+
+`<modules>` says what to build, and `<parent>` says where the settings come from. At work, a parent can also be a POM from Maven Central.
+
+## Properties
+
+A [property](https://maven.apache.org/pom.html#Properties) is a name with a value, and `${name}` reads the value. Real projects often keep library versions in properties:
+
+```xml
+<commons-lang3.version>3.22.0</commons-lang3.version>
+<!-- later, in a dependency -->
+<version>${commons-lang3.version}</version>
+```
+
+Maven also defines some properties itself. In the root POM, `${project.version}` is the version of the project, `1.0`.
+
+## Versions in the parent
+
+The POM of `greet-app` has a dependency with no `<version>`. The version comes from the [`<dependencyManagement>`](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html#Dependency_Management) block of the parent. This block is only a list of versions, and it adds no library to any module. A module gets a library only if its own `<dependencies>` block names it.
+
+[`<pluginManagement>`](https://maven.apache.org/pom.html#Plugin_Management) does the same job for plugins. Here, it selects version 3.5.0 of `maven-jar-plugin`, which the output shows as `jar:3.5.0:jar`.
+
+In a `<dependencyManagement>` block, you can also see `<scope>import</scope>`. It copies the list of versions from another POM, called a BOM (bill of materials).
+
+## Profiles
+
+A [profile](https://maven.apache.org/guides/introduction/introduction-to-profiles.html) is a group of settings that Maven uses only when the profile is active. The root POM has one profile, `java21`. The option `-P` activates it:
+
+```bash
+mvn clean package -Pjava21
+```
+
+```text
+...
+[INFO] Compiling 1 source file with javac [debug release 21] to target/classes
+...
+```
+
+A wrong name, such as `-Pjava22`, does not stop the build: Maven only prints a warning. A profile can also become active without `-P`, for example on one operating system. To see the active profiles, use this command:
+
+```bash
+mvn help:active-profiles -Pjava21
+```
+
+```text
+...
+Active Profiles for Project 'com.example:greet-app:jar:1.0':
+
+The following profiles are active:
+
+ - java21 (source: com.example:greet:1.0)
+...
+```
+
+Without `-P`, the lists are empty in this project. The summary at the end says `SKIPPED` for the two modules. This is normal, because Maven runs this goal one time for the whole project.
+
+## Build one module
+
+In a large project, a full build takes time. The option `-pl` selects a module, and `-am` ("also make") adds the modules that it needs:
+
+```bash
+mvn clean package -pl greet-app -am
+```
+
+Without `-am`, this build fails with `Could not resolve dependencies`, because Maven does not build `greet-text`. The same occurs if you run `mvn package` inside the `greet-app` directory.
+
+If you ran `mvn install` in this directory before, the build without `-am` succeeds. It then uses the installed copy of `greet-text`, which can be old.
+
+## Inspect a project that you do not know
+
+A build runs the plugins that the POM names, and a plugin is a program. The commands below also run Maven in the project. Use them only on a project that you trust.
+
+Open the root `pom.xml` first, and search for `<parent>`, `<modules>` and `<profiles>`. Then use these commands:
+
+| Question | Command |
+|---|---|
+| What are the final settings of a module? | `mvn help:effective-pom -pl greet-app` |
+| What is the value of one property? | `mvn help:evaluate -Dexpression=NAME -q -DforceStdout` |
+| Which libraries does each module use? | `mvn dependency:tree` |
+
+For example, ask for the Java release:
+
+```bash
+mvn help:evaluate -Dexpression=maven.compiler.release -q -DforceStdout
+```
+
+```text
+25
+```
+
+The command prints no line break after the value. For this reason, zsh shows `25%`, and the `%` is not part of the value.
+
+The effective POM is one POM that combines your POM, its parents, the active profiles and the defaults of Maven. It is long, so write it to a file:
+
+```bash
+mvn help:effective-pom -pl greet-app -Doutput=target/effective-pom.xml
+```
+
+Open `greet-app/target/effective-pom.xml`, and search for `greet-text`. One of the results is this block:
+
+```xml
+<dependency>
+  <groupId>com.example</groupId>
+  <artifactId>greet-text</artifactId>
+  <version>1.0</version>
+  <scope>compile</scope>
+</dependency>
+```
+
+The block shows the version that `greet-app/pom.xml` does not contain.
+
+## What you can do now
+
+You can find the modules, the parent and the profiles of a Maven project. You can also find where a version comes from. This page is the last one about Maven. Tests have their own page, [Testing with JUnit](/learn/building-applications/testing-with-junit/).
+
+Next: [Gradle](/learn/building-applications/gradle/).

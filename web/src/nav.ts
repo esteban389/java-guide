@@ -55,8 +55,10 @@ export async function navTracks(): Promise<NavTrack[]> {
     const section = sections.get(slug) ?? { title: doc.data.section, slug, groups: [] };
 
     const label = doc.data.group ?? "";
-    let group = section.groups.find((g) => g.label === label);
-    if (!group) {
+    // A new run starts whenever the label changes, so chapters after a
+    // sub-group stay after it.
+    let group = section.groups.at(-1);
+    if (!group || group.label !== label) {
       group = { label, slug: doc.id.split("/").slice(0, -1).join("/"), members: [] };
       section.groups.push(group);
     }

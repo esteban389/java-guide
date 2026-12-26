@@ -12,7 +12,8 @@ Esteban Murcia is the author. The site design is adapted from Zig Guide Live by
 Rajesh Pillai, who is not involved in this project. Keep both facts clear in
 `README.md`, `NOTICE.md`, the home page and the site footer.
 
-It needs Java 25 or newer and Node.
+It needs Java 25 or newer, Maven 3.9 or newer and Node. The Maven examples
+download from Maven Central the first time they run.
 
 ## Commands
 
