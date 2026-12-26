@@ -23,8 +23,8 @@ not affiliated with Oracle.
 
 The index is in place: 317 pages in 47 sections and 10 tracks. The
 Resources section has content, and so do the Installation, Building with the JDK
-and Dependencies by Hand chapters and the five Maven pages. The other pages show
-a TODO message.
+and Dependencies by Hand chapters and the five Maven pages. 35 chapters point to
+another site until they are written. The other pages show a TODO message.
 
 The index is the long-term plan. The first release covers:
 

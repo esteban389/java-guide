@@ -1,0 +1,23 @@
+---
+/** The notice on a chapter that is not written yet: what to read for now. */
+interface Props {
+  links: { title: string; url: string; site: string; covers: string }[];
+}
+
+const { links } = Astro.props;
+---
+
+<aside class="elsewhere">
+  <p><strong>This chapter is not written yet.</strong> For now, read:</p>
+  <ul>
+    {
+      links.map((link) => (
+        <li>
+          <a href={link.url}>{link.title}</a>
+          <span class="elsewhere-site">{link.site}</span>
+          <span class="elsewhere-covers">{link.covers}</span>
+        </li>
+      ))
+    }
+  </ul>
+</aside>

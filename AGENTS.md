@@ -40,6 +40,10 @@ Frontmatter needs `title` and `section`. `order` sorts the chapters inside a
 section. `description` and `group` are optional. When you write a page, remove
 its TODO line.
 
+A chapter that is not written can name pages on other sites in `readElsewhere`
+(`title`, `url`, `site`, `covers`). Open each page before you add it, and check
+that the address does not redirect. When you write the chapter, remove the field.
+
 ## Add code
 
 For a single file:

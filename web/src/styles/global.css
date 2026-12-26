@@ -3183,3 +3183,37 @@ main :not(pre) > code {
   background: var(--selected);
   color: var(--selected-text);
 }
+
+/* The notice on a chapter that points to other sites for now. */
+.elsewhere {
+  margin: 1.5rem 0;
+  padding: 1.25rem 1.5rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+
+.elsewhere p {
+  margin: 0 0 0.75rem;
+}
+
+.elsewhere ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 1rem;
+}
+
+.elsewhere-site {
+  margin-left: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.elsewhere-covers {
+  display: block;
+  color: var(--muted);
+}

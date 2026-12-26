@@ -13,6 +13,18 @@ const docs = defineCollection({
     section: z.string(),
     /** Optional sub-group inside a section. */
     group: z.string().optional(),
+    /** Pages on other sites to read while a chapter is not written. Remove
+        this field when you write the chapter. */
+    readElsewhere: z
+      .array(
+        z.object({
+          title: z.string(),
+          url: z.string().url(),
+          site: z.string(),
+          covers: z.string(),
+        }),
+      )
+      .optional(),
   }),
 });
 
